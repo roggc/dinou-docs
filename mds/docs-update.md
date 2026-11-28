@@ -198,35 +198,35 @@ These items currently state behavior that has changed or been hardened in recent
 Organize implementation into four focused waves so each batch of edits is cohesive and easy to verify:
 
 ### Wave 1 — Config, Security & Environment Variables
-- [ ] `src/docs/plugins/page.tsx` — Add `3.8 Security (security)`, update `DinouConfig` example & count, fix `.dinou/types/assets.d.ts`, note `configureServer` `Set-Cookie` merge.
-- [ ] `src/docs/api-reference/server-context-config/define-config.tsx` — Add `security` schema row & example, fix `.dinou/types/assets.d.ts`.
-- [ ] `src/docs/env-vars/page.tsx` — Add `DINOU_TRUST_PROXY`, `DINOU_MAX_SERVER_FUNCTION_BODY_BYTES`, `DINOU_MAX_*` memory-bound env vars, double-encoded traversal & symlink security.
-- [ ] `src/docs/public/page.tsx` — Update static file security callout with double-encoded traversal & `fs.realpathSync()` symlink containment.
-- [ ] `src/docs/deployment/page.tsx` — Add `security.trustProxy` / `DINOU_TRUST_PROXY` to Reverse Proxy checklist; document RFC 9110 `HEAD`, bounded server LRU memory / 404 bot protection, and Cloudflare KV / Deno KV distributed hardening.
+- [x] `src/docs/plugins/page.tsx` — Add `3.8 Security (security)`, update `DinouConfig` example & count, fix `.dinou/types/assets.d.ts`, note `configureServer` `Set-Cookie` merge.
+- [x] `src/docs/api-reference/server-context-config/define-config.tsx` — Add `security` schema row & example, fix `.dinou/types/assets.d.ts`.
+- [x] `src/docs/env-vars/page.tsx` — Add `DINOU_TRUST_PROXY`, `DINOU_MAX_SERVER_FUNCTION_BODY_BYTES`, `DINOU_MAX_*` memory-bound env vars, double-encoded traversal & symlink security.
+- [x] `src/docs/public/page.tsx` — Update static file security callout with double-encoded traversal & `fs.realpathSync()` symlink containment.
+- [x] `src/docs/deployment/page.tsx` — Add `security.trustProxy` / `DINOU_TRUST_PROXY` to Reverse Proxy checklist; document RFC 9110 `HEAD`, bounded server LRU memory / 404 bot protection, and Cloudflare KV / Deno KV distributed hardening.
 
 ### Wave 2 — Server Functions, Routing, Error Boundaries & Request Context
-- [ ] `src/docs/server-functions/page.tsx` — Fix CSRF / `X-Forwarded-Host` / `x-server-function-call`, add 413 body caps, No-JS progressive enhancement (`303 See Other` PRG), isomorphic rich-type codec & binary-safe returns, immutable `FormData` & UTF-8 multi-file uploads, production error redaction (`err.expose`/`err.digest`), automatic client cache invalidation (`X-Dinou-Revalidated`), and `res.clearCookie()` default `Path=/`.
-- [ ] `src/docs/pattern/page.tsx` — Fix Server Function production error message redaction tip (`err.expose` / `err.digest`).
-- [ ] `src/docs/routing/page.tsx` — Clarify catch-all/optional backtracking, add `reset()` prop + `error.digest` + production redaction + cached ancestor layout preservation + `<DinouCacheSlot>` inside `error.tsx`, note Unicode/percent-encoded dynamic params.
-- [ ] `src/docs/request-context/page.tsx` & `src/docs/api-reference/server-context-config/get-context.tsx` — Document `res.clearCookie()` default `Path=/`, hardened `res.redirect()`, and PPR hole support.
-- [ ] `src/docs/api-reference/hooks-navigation/redirect.tsx` — Expand open-redirect sanitization (`///`, `/\`, `\/`, `vbscript:`, CRLF), Server Function `{ fresh: true }` redirect & No-JS `303 See Other` PRG.
+- [x] `src/docs/server-functions/page.tsx` — Fix CSRF / `X-Forwarded-Host` / `x-server-function-call`, add 413 body caps, No-JS progressive enhancement (`303 See Other` PRG), isomorphic rich-type codec & binary-safe returns, immutable `FormData` & UTF-8 multi-file uploads, production error redaction (`err.expose`/`err.digest`), automatic client cache invalidation (`X-Dinou-Revalidated`), and `res.clearCookie()` default `Path=/`.
+- [x] `src/docs/pattern/page.tsx` — Fix Server Function production error message redaction tip (`err.expose` / `err.digest`).
+- [x] `src/docs/routing/page.tsx` — Clarify catch-all/optional backtracking, add `reset()` prop + `error.digest` + production redaction + cached ancestor layout preservation + `<DinouCacheSlot>` inside `error.tsx`, note Unicode/percent-encoded dynamic params.
+- [x] `src/docs/request-context/page.tsx` & `src/docs/api-reference/server-context-config/get-context.tsx` — Document `res.clearCookie()` default `Path=/`, hardened `res.redirect()`, and PPR hole support.
+- [x] `src/docs/api-reference/hooks-navigation/redirect.tsx` — Expand open-redirect sanitization (`///`, `/\`, `\/`, `vbscript:`, CRLF), Server Function `{ fresh: true }` redirect & No-JS `303 See Other` PRG.
 
 ### Wave 3 — Revalidation, `page_functions`, Rendering, Data Fetching & 3D Segmentation/PPR
-- [ ] `src/docs/page-functions/page.tsx` — Document `revalidate(params)` signature & 0-arg vs parameterized behavior.
-- [ ] `src/docs/api-reference/contracts/revalidate.tsx` — Update `revalidate` function row & add parameterized `revalidate(params)` example.
-- [ ] `src/docs/rendering/page.tsx` — Update `revalidate(params)` example and add RFC 9110 `HEAD` note.
-- [ ] `src/docs/revalidation/page.tsx` & `src/docs/api-reference/server-cache/revalidate-tag.tsx` — Document mid-ISR non-200 transitions & distributed tombstones, multi-level `revalidateLayout` (`recomposeOnly`), `revalidateTag()` last-known-good rollback & `O(1)` tag index / CF KV metadata discovery, route group & `[[...slug]]` support, and automatic client cache sync (`X-Dinou-Revalidated`).
-- [ ] `src/docs/3d-segmentation/page.tsx` — Document React 19 metadata hoisting in PPR holes, safe HTTP effects & `useId()` parity & error isolation in PPR holes, asymmetric multi-level chains, shared cross-route slots, multi-tenant `revalidate={0}` slot isolation + plugin context, `React.cache()` slot isolation, and `export-static` `refreshSlot()` no-op.
-- [ ] `src/docs/data-fetching/page.tsx` & `src/docs/server-client-components/page.tsx` — Add `React.cache()` request-scoped memoization & isolation; add React 19 metadata hoisting in PPR holes note.
+- [x] `src/docs/page-functions/page.tsx` — Document `revalidate(params)` signature & 0-arg vs parameterized behavior.
+- [x] `src/docs/api-reference/contracts/revalidate.tsx` — Update `revalidate` function row & add parameterized `revalidate(params)` example.
+- [x] `src/docs/rendering/page.tsx` — Update `revalidate(params)` example and add RFC 9110 `HEAD` note.
+- [x] `src/docs/revalidation/page.tsx` & `src/docs/api-reference/server-cache/revalidate-tag.tsx` — Document mid-ISR non-200 transitions & distributed tombstones, multi-level `revalidateLayout` (`recomposeOnly`), `revalidateTag()` last-known-good rollback & `O(1)` tag index / CF KV metadata discovery, route group & `[[...slug]]` support, and automatic client cache sync (`X-Dinou-Revalidated`).
+- [x] `src/docs/3d-segmentation/page.tsx` — Document React 19 metadata hoisting in PPR holes, safe HTTP effects & `useId()` parity & error isolation in PPR holes, asymmetric multi-level chains, shared cross-route slots, multi-tenant `revalidate={0}` slot isolation + plugin context, `React.cache()` slot isolation, and `export-static` `refreshSlot()` no-op.
+- [x] `src/docs/data-fetching/page.tsx` & `src/docs/server-client-components/page.tsx` — Add `React.cache()` request-scoped memoization & isolation; add React 19 metadata hoisting in PPR holes note.
 
 ### Wave 4 — Type-Safe Routing, Assets, Navigation & Cross-Doc Reference Sync
-- [ ] `src/docs/type-safe-routing/page.tsx` — Fix `Record<never, never>`, fix `.dinou/types/assets.d.ts`, update `error.tsx` examples with `reset()` and `error.digest`.
-- [ ] `src/docs/api-reference/type-safe-routing/error-props.tsx` — Update `ErrorProps<T>` docs & snippet with `reset?: () => void` and `error.digest`.
-- [ ] `src/docs/assets/page.tsx` — Fix `.dinou/types/assets.d.ts` references.
-- [ ] `src/docs/navigation/page.tsx` & `src/docs/api-reference/hooks-navigation/use-router.tsx` — Document automatic `X-Dinou-Revalidated` client cache invalidation, PPR `A → B → A` forward-nav freshness, and client LRU memory caps.
-- [ ] `src/docs/cheatsheet/page.tsx`, `src/docs/page.tsx`, `src/docs/getting-started/page.tsx`, `src/docs/eject/page.tsx` — Sync `security` in `DinouConfig` summaries, `.dinou/types/assets.d.ts`, and `error.tsx` `reset()` in cheatsheet.
+- [x] `src/docs/type-safe-routing/page.tsx` — Fix `Record<never, never>`, fix `.dinou/types/assets.d.ts`, update `error.tsx` examples with `reset()` and `error.digest`.
+- [x] `src/docs/api-reference/type-safe-routing/error-props.tsx` — Update `ErrorProps<T>` docs & snippet with `reset?: () => void` and `error.digest`.
+- [x] `src/docs/assets/page.tsx` — Fix `.dinou/types/assets.d.ts` references.
+- [x] `src/docs/navigation/page.tsx` & `src/docs/api-reference/hooks-navigation/use-router.tsx` — Document automatic `X-Dinou-Revalidated` client cache invalidation, PPR `A → B → A` forward-nav freshness, and client LRU memory caps.
+- [x] `src/docs/cheatsheet/page.tsx`, `src/docs/page.tsx`, `src/docs/getting-started/page.tsx`, `src/docs/eject/page.tsx` — Sync `security` in `DinouConfig` summaries, `.dinou/types/assets.d.ts`, and `error.tsx` `reset()` in cheatsheet.
 
 ### Final Verification
-- [ ] Run `npm run typegen` (`node dinou/cli.js typegen`) and `npm run search:index` to refresh generated types and the docs search index.
-- [ ] Run `npm run build` to verify static/RSC compilation succeeds cleanly across the entire documentation app.
-- [ ] Run TypeScript validation (`tsc --noEmit`, if installed) and grep `src/docs/` for any leftover stale references (`Record<string, never>`, `routes.d.ts` paired with `assetExtensions`, `X-Forwarded-Host` without `trustProxy`, etc.).
+- [x] Run `npm run typegen` (`dinou typegen`) and `npm run search:index` to refresh generated types and the docs search index (630 indexed items).
+- [x] Run `npm run build` to verify static/RSC compilation succeeds cleanly across the entire documentation app (37 pages & 2 layouts pre-rendered + Node.js bundle built cleanly).
+- [x] Verify zero leftover stale references in `src/docs/` (`Record<string, never>`, catch-all terminal-only claim, outdated production `error.message` tip). *(Note: standalone `tsc` binary is not installed in this workspace's `node_modules`.)*

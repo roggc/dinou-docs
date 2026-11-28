@@ -642,7 +642,7 @@ export default function PatternTasksList({ tasks }: { tasks: PatternTaskItem[] }
 }`}
                     </CodeBlock>
                     <p className="text-muted-foreground leading-relaxed pt-1">
-                      <strong>Security Tip:</strong> Throwing <code>new Error(&quot;...&quot;)</code> inside a Server Function responds with HTTP <code>500</code> and forwards <code>error.message</code> to the client. Only throw controlled, user-safe validation messages &mdash; catch unexpected database or ORM exceptions on the server so internal connection strings or query details are never exposed.
+                      <strong>Production Error Redaction Tip:</strong> In <code>NODE_ENV=production</code>, Dinou automatically redacts uncaught Server Function exceptions to <code>&quot;Internal Server Error&quot;</code> so database connection strings, SQL queries, or internal paths never leak to the browser. When you want to show a controlled, user-safe validation message in production, attach <code>err.expose = true</code> or a non-empty <code>err.digest</code> property on the thrown error (for example, <code>Object.assign(new Error(&quot;Task title is required&quot;), &#123; expose: true &#125;)</code>).
                     </p>
                   </div>
 

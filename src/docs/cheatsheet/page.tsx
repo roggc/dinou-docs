@@ -184,7 +184,7 @@ export default function Page() {
                           </span>
                         </td>
                         <td className="py-2.5 px-3.5 text-muted-foreground">
-                          Error UI rendered when an unhandled exception occurs within this route or <code>@slot</code> subtree. Receives <code>{`{ error, params }`}</code>.
+                          Error UI rendered when an unhandled exception occurs within this route or <code>@slot</code> subtree (preserving cached ancestor layouts). Receives <code>{`{ error, params, reset? }`}</code> (with <code>error.digest</code> safe hydration and auto-injected <code>reset()</code> in <code>&quot;use client&quot;</code> boundaries).
                         </td>
                       </tr>
                       <tr>
@@ -240,7 +240,7 @@ export default function Page() {
                           </span>
                         </td>
                         <td className="py-2.5 px-3.5 text-muted-foreground">
-                          AOT-bundled global config via <code>defineConfig()</code> (<code>reactCompiler</code>, <code>reactStrictMode</code>, <code>ppr</code>, <code>allowISG</code>, <code>storage</code>, <code>setupFiles</code>, <code>assetExtensions</code>, <code>plugins</code>). Optional root <code>dinou.setup.{`{ts,mjs,js}`}</code> runs pre-boot polyfills.
+                          AOT-bundled global config via <code>defineConfig()</code> (<code>reactCompiler</code>, <code>reactStrictMode</code>, <code>ppr</code>, <code>allowISG</code>, <code>storage</code>, <code>setupFiles</code>, <code>assetExtensions</code>, <code>security</code>, <code>plugins</code>). Optional root <code>dinou.setup.{`{ts,mjs,js}`}</code> runs pre-boot polyfills.
                         </td>
                       </tr>
                     </tbody>
@@ -1090,7 +1090,7 @@ export default function Page() {
                           (config: DinouConfig) =&gt; DinouConfig
                         </td>
                         <td className="py-2.5 px-3.5 text-muted-foreground">
-                          Type helper for <code>dinou.config.{`{ts,mjs,js,cjs}`}</code> (<code>reactCompiler</code>, <code>reactStrictMode</code>, <code>ppr</code>, <code>allowISG</code>, <code>storage</code>, <code>setupFiles</code>, <code>assetExtensions</code>, <code>plugins</code>).
+                          Type helper for <code>dinou.config.{`{ts,mjs,js,cjs}`}</code> (<code>reactCompiler</code>, <code>reactStrictMode</code>, <code>ppr</code>, <code>allowISG</code>, <code>storage</code>, <code>setupFiles</code>, <code>assetExtensions</code>, <code>security</code>, <code>plugins</code>).
                         </td>
                         <td className="py-2.5 px-3.5 text-right">
                           <Link href="/docs/api-reference#defineconfig" className="text-primary hover:underline inline-flex items-center gap-1 font-medium">

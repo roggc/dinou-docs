@@ -477,6 +477,9 @@ export default async function DashboardPage() {
                     <li>
                       <strong>On Back / Forward:</strong> Browser <code>popstate</code> events read from <code>pageCache</code> and restore the previous scroll position from <code>scrollCache</code> without making network requests.
                     </li>
+                    <li>
+                      <strong>PPR Forward-Visit Freshness &amp; Bounded LRU Memory:</strong> Forward navigations (<code>&lt;Link&gt;</code>, <code>router.push</code>) back to Partial Prerendering (PPR) routes automatically bypass stale <code>pageCache</code> promises so dynamic PPR <code>&lt;Suspense&gt;</code> holes re-evaluate fresh on <code>A → B → A</code> visits. All browser router caches enforce bounded LRU eviction caps (<code>pageCache</code>: 50, <code>layoutCache</code>: 50, <code>scrollCache</code>: 100, unmounted <code>knownClientSlots</code>: 50) so long-running SPA tabs never leak memory.
+                    </li>
                   </ol>
                 </div>
               </div>
@@ -589,6 +592,14 @@ const handleUpdate = async () => {
                           <td className="p-3.5 text-muted-foreground">Purges <code>pageCache</code> (and <code>layoutCache</code> when <code>&#123; layout: true &#125;</code>)</td>
                           <td className="p-3.5 text-muted-foreground">Re-fetches current route (and optional layout) in-place</td>
                           <td className="p-3.5 text-muted-foreground">Polling, server function updates, header/session refresh</td>
+                        </tr>
+                        <tr>
+                          <td className="p-3.5 font-mono text-amber-600 dark:text-amber-400 font-semibold">
+                            Server Function <code>revalidate*()</code>
+                          </td>
+                          <td className="p-3.5 text-muted-foreground">Automatic surgical eviction of matching <code>pageCache</code> &amp; <code>layoutCache</code> entries (incl. prefetches) via <code>X-Dinou-Revalidated</code></td>
+                          <td className="p-3.5 text-muted-foreground">Next visit fetches fresh server output automatically (<code>redirect()</code> also uses <code>&#123; fresh: true &#125;</code>)</td>
+                          <td className="p-3.5 text-muted-foreground">Form mutations &amp; Server Actions without manual client cache plumbing</td>
                         </tr>
                         <tr>
                           <td className="p-3.5 font-mono text-slate-500 font-semibold">

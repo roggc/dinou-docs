@@ -34,7 +34,8 @@ const tocItems = [
   { id: "asset-extensions-option", title: "3.5 Custom Static Asset Extensions (assetExtensions)", level: 3 },
   { id: "storage-option", title: "3.6 Storage Adapter (storage)", level: 3 },
   { id: "setup-files-option", title: "3.7 Universal Setup Files (setupFiles)", level: 3 },
-  { id: "plugins-option", title: "3.8 Plugins Array (plugins)", level: 3 },
+  { id: "security-option", title: "3.8 Security & HTTP Hardening (security)", level: 3 },
+  { id: "plugins-option", title: "3.9 Plugins Array (plugins)", level: 3 },
   { id: "plugin-architecture", title: "4. Dinou Plugin Architecture", level: 2 },
   { id: "configure-server", title: "5. Low-Level Node Hook: configureServer", level: 2 },
   { id: "configure-server-context", title: "5.1 Context Parameters: server, isDev, use", level: 3 },
@@ -86,7 +87,7 @@ export default function Page() {
               </h1>
             </div>
             <p className="text-xl text-muted-foreground leading-relaxed">
-              Customize your Dinou application with <code>dinou.config.ts</code>, configure project-wide defaults for Partial Prerendering (<code>ppr</code>), Incremental Static Generation (<code>allowISG</code>), the React Compiler, and custom static assets, attach low-level Node.js servers and WebSockets with <code>configureServer</code>, inject compile-time polyfills with <code>setupFiles</code>, and intercept HTTP requests across every runtime using Web Standards plugins.
+              Customize your Dinou application with <code>dinou.config.ts</code>, configure project-wide defaults for Partial Prerendering (<code>ppr</code>), Incremental Static Generation (<code>allowISG</code>), HTTP security hardening (<code>security</code>), the React Compiler, and custom static assets, attach low-level Node.js servers and WebSockets with <code>configureServer</code>, inject compile-time polyfills with <code>setupFiles</code>, and intercept HTTP requests across every runtime using Web Standards plugins.
             </p>
           </div>
 
@@ -183,6 +184,13 @@ export default defineConfig({
   // Compile-time setup scripts injected at Line 1 across all target runtimes
   setupFiles: ["@/polyfills"],
 
+  // HTTP security & Server Function hardening (reverse proxy, CSRF origins, payload limits)
+  security: {
+    trustProxy: false, // Set to true behind Nginx, Caddy, ALB, Traefik, or Cloudflare
+    // allowedOrigins: ["https://app.example.com"],
+    // maxServerFunctionBodyBytes: 1024 * 1024, // 1 MB JSON / 10 MB multipart by default
+  },
+
   // Array of Dinou plugins
   plugins: [],
 });`}
@@ -214,7 +222,7 @@ export default defineConfig({
             <section id="config-options" className="mt-12 scroll-mt-20">
               <h2>3. Top-Level Configuration Options</h2>
               <p>
-                The <code>DinouConfig</code> interface provides eight top-level controls for rendering, compilation, assets, caching, and plugins:
+                The <code>DinouConfig</code> interface provides nine top-level controls for rendering, compilation, assets, caching, HTTP security, and plugins:
               </p>
 
               {/* PPR Option */}
@@ -309,7 +317,7 @@ export default defineConfig({
               <div id="asset-extensions-option" className="mt-8 space-y-3 scroll-mt-20">
                 <h3 className="text-lg font-bold">3.5 Custom Static Asset Extensions (<code>assetExtensions</code>)</h3>
                 <p>
-                  Extends Dinou&apos;s 26 built-in media and font formats with custom binary or data extensions (with or without a leading dot, such as <code>[&quot;glb&quot;, &quot;gltf&quot;, &quot;hdr&quot;, &quot;wasm&quot;]</code>). Custom extensions are emitted to <code>/assets/[name]-[8hex].[ext]</code> across RSC, SSR, Client Components, and CSS <code>url(...)</code> in all three bundlers, and Dinou automatically generates ambient TypeScript module declarations in <code>.dinou/types/routes.d.ts</code>. See <Link href="/docs/assets">Static Assets</Link>.
+                  Extends Dinou&apos;s 26 built-in media and font formats with custom binary or data extensions (with or without a leading dot, such as <code>[&quot;glb&quot;, &quot;gltf&quot;, &quot;hdr&quot;, &quot;wasm&quot;]</code>). Custom extensions are emitted to <code>/assets/[name]-[8hex].[ext]</code> across RSC, SSR, Client Components, and CSS <code>url(...)</code> in all three bundlers, and Dinou automatically generates ambient TypeScript module declarations in <code>.dinou/types/assets.d.ts</code> (referenced from <code>.dinou/types/routes.d.ts</code>). See <Link href="/docs/assets">Static Assets</Link>.
                 </p>
                 <CodeBlock
                   language="typescript"
@@ -360,9 +368,83 @@ export default defineConfig({
                 </CodeBlock>
               </div>
 
+              {/* Security Option */}
+              <div id="security-option" className="mt-8 space-y-3 scroll-mt-20">
+                <h3 className="text-lg font-bold flex items-center gap-2">
+                  <ShieldCheck className="h-5 w-5 text-emerald-500" />
+                  <span>3.8 Security &amp; HTTP Hardening (<code>security</code>)</span>
+                </h3>
+                <p>
+                  Configures Dinou&apos;s built-in HTTP security guardrails for <Link href="/docs/server-functions">Server Functions</Link> (<code>POST /____server_function____</code>), reverse-proxy host resolution, and streaming payload limits via the <code>DinouSecurityConfig</code> object. Every setting uses safe production defaults out of the box so your app is protected even with zero configuration.
+                </p>
+
+                <div className="not-prose overflow-x-auto rounded-lg border border-border my-4">
+                  <table className="w-full text-xs text-left border-collapse">
+                    <thead className="bg-muted text-muted-foreground font-semibold">
+                      <tr>
+                        <th className="p-3">Property</th>
+                        <th className="p-3">Type</th>
+                        <th className="p-3">Default</th>
+                        <th className="p-3">Purpose &amp; Environment Override</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border bg-card text-muted-foreground">
+                      <tr>
+                        <td className="p-3 font-mono font-semibold text-foreground align-top">trustProxy</td>
+                        <td className="p-3 font-mono text-[11px] align-top">boolean</td>
+                        <td className="p-3 font-mono text-[11px] align-top">false</td>
+                        <td className="p-3 align-top leading-relaxed">
+                          Controls whether Dinou honors incoming <code>X-Forwarded-Host</code> headers during Server Function CSRF <code>Origin</code> validation. Keep <code>false</code> when exposed directly to the internet (so attackers cannot spoof <code>X-Forwarded-Host</code>); enable it when running behind a trusted reverse proxy (Nginx, Caddy, Traefik, AWS ALB, Railway, Cloudflare) that overwrites the header. Also configurable via <code>DINOU_TRUST_PROXY=true</code>.
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="p-3 font-mono font-semibold text-foreground align-top">allowedOrigins</td>
+                        <td className="p-3 font-mono text-[11px] align-top">string[]</td>
+                        <td className="p-3 font-mono text-[11px] align-top">[]</td>
+                        <td className="p-3 align-top leading-relaxed">
+                          Additional trusted origins or hostnames (e.g. <code>[&quot;https://app.example.com&quot;, &quot;admin.example.com&quot;]</code>) explicitly allowed to invoke Server Functions in production alongside the request&apos;s own <code>Host</code>. Matched case-insensitively against exact parsed <code>Origin</code> / host values—never via prefix matching.
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="p-3 font-mono font-semibold text-foreground align-top">maxServerFunctionBodyBytes</td>
+                        <td className="p-3 font-mono text-[11px] align-top">number</td>
+                        <td className="p-3 font-mono text-[11px] align-top">1 MB JSON / 10 MB multipart</td>
+                        <td className="p-3 align-top leading-relaxed">
+                          Streaming byte cap enforced on incoming Server Function request bodies (arguments and <code>FormData</code> uploads) before buffering completes. Oversized requests abort early and return <code>413 Payload Too Large</code>, protecting container memory against DoS payloads. Does not limit outgoing responses. Also configurable via <code>DINOU_MAX_SERVER_FUNCTION_BODY_BYTES</code>.
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <CodeBlock
+                  language="typescript"
+                  containerClassName="w-full overflow-hidden rounded-lg"
+                >
+{`// dinou.config.ts
+import { defineConfig } from "dinou";
+
+export default defineConfig({
+  security: {
+    // Enable when deployed behind Nginx, Caddy, ALB, Traefik, or Cloudflare
+    trustProxy: true,
+
+    // Optional: permit additional trusted subdomains/origins to call Server Functions
+    allowedOrigins: ["https://app.example.com", "https://admin.example.com"],
+
+    // Optional: raise upload ceiling to 25 MB for large multipart file forms
+    maxServerFunctionBodyBytes: 25 * 1024 * 1024,
+  },
+});`}
+                </CodeBlock>
+                <p className="text-xs text-muted-foreground">
+                  In addition to these configurable controls, Dinou automatically blocks cross-site <code>Sec-Fetch-Site: cross-site</code> Server Function calls in production, sanitizes all redirect destinations against open redirects, redacts uncaught Server Function errors in production (unless explicitly marked with <code>err.expose = true</code> or <code>err.digest</code>), and blocks double-encoded path traversal and symlink escapes. See <Link href="/docs/server-functions">Server Functions</Link> and <Link href="/docs/env-vars">Environment Variables</Link>.
+                </p>
+              </div>
+
               {/* Plugins Option */}
               <div id="plugins-option" className="mt-8 space-y-3 scroll-mt-20">
-                <h3 className="text-lg font-bold">3.8 Plugins Array (<code>plugins</code>)</h3>
+                <h3 className="text-lg font-bold">3.9 Plugins Array (<code>plugins</code>)</h3>
                 <p>
                   An ordered array of <code>DinouPlugin</code> objects executed sequentially during server bootstrap (<code>configureServer</code>) and on every runtime HTTP request (<code>onRequest</code>).
                 </p>
@@ -482,7 +564,7 @@ export default defineConfig({
                 </p>
                 <ul>
                   <li>
-                    <strong>Call <code>next()</code> (sync or async):</strong> Hand off control to the next middleware in line and ultimately to Dinou&apos;s static asset server, <code>onRequest</code> plugins, and React SSR engine.
+                    <strong>Call <code>next()</code> (sync or async):</strong> Hand off control to the next middleware in line and ultimately to Dinou&apos;s static asset server, <code>onRequest</code> plugins, and React SSR engine. Any response headers and <code>Set-Cookie</code> headers already staged on <code>res</code> by an Express/Connect middleware (such as session or CSRF cookie middleware) are automatically preserved and merged with Dinou&apos;s own outgoing cookies rather than overwritten.
                   </li>
                   <li>
                     <strong>Call <code>next(err)</code>:</strong> Abort the middleware chain and propagate a <code>500 Internal Server Error</code> response.

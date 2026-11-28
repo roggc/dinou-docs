@@ -1027,8 +1027,16 @@ export const docSearchIndex: DocSearchItem[] = [
     "kind": "section"
   },
   {
+    "id": "toc:/docs/server-client-components#pattern-react-cache",
+    "title": "6.5. Request Memoization (React.cache) & PPR Metadata Hoisting",
+    "href": "/docs/server-client-components#pattern-react-cache",
+    "section": "Routing & Components",
+    "pageTitle": "Component Architecture",
+    "kind": "section"
+  },
+  {
     "id": "toc:/docs/server-client-components#anti-patterns",
-    "title": "6.5. Common Traps & Anti-Patterns to Avoid",
+    "title": "6.6. Common Traps & Anti-Patterns to Avoid",
     "href": "/docs/server-client-components#anti-patterns",
     "section": "Routing & Components",
     "pageTitle": "Component Architecture",
@@ -1466,6 +1474,14 @@ export const docSearchIndex: DocSearchItem[] = [
     "kind": "section"
   },
   {
+    "id": "toc:/docs/3d-segmentation#ppr-hole-capabilities",
+    "title": "3.4. Inside PPR Holes: Metadata Hoisting, HTTP Effects & Isolation",
+    "href": "/docs/3d-segmentation#ppr-hole-capabilities",
+    "section": "Data, Rendering & Server",
+    "pageTitle": "3D Layered Segmentation",
+    "kind": "section"
+  },
+  {
     "id": "toc:/docs/3d-segmentation#pairwise-hs-slot",
     "title": "4. Pairwise #1: Horizontal + Vertical (Layouts + <DinouCacheSlot>)",
     "href": "/docs/3d-segmentation#pairwise-hs-slot",
@@ -1658,6 +1674,22 @@ export const docSearchIndex: DocSearchItem[] = [
     "id": "toc:/docs/server-functions#optimistic-updates",
     "title": "5.3. Optimistic Updates with useOptimistic",
     "href": "/docs/server-functions#optimistic-updates",
+    "section": "Data, Rendering & Server",
+    "pageTitle": "Server Functions",
+    "kind": "section"
+  },
+  {
+    "id": "toc:/docs/server-functions#rich-serialization-progressive-enhancement",
+    "title": "5.4. Rich Types, Binary Uploads & No-JS Progressive Enhancement",
+    "href": "/docs/server-functions#rich-serialization-progressive-enhancement",
+    "section": "Data, Rendering & Server",
+    "pageTitle": "Server Functions",
+    "kind": "section"
+  },
+  {
+    "id": "toc:/docs/server-functions#error-handling-cache-sync",
+    "title": "5.5. Production Error Redaction & Auto Client Cache Sync",
+    "href": "/docs/server-functions#error-handling-cache-sync",
     "section": "Data, Rendering & Server",
     "pageTitle": "Server Functions",
     "kind": "section"
@@ -1931,6 +1963,14 @@ export const docSearchIndex: DocSearchItem[] = [
     "kind": "section"
   },
   {
+    "id": "toc:/docs/revalidation#mid-isr-transitions",
+    "title": "4.5. Mid-ISR Status Transitions, Tombstones & Rollback Safety",
+    "href": "/docs/revalidation#mid-isr-transitions",
+    "section": "Data, Rendering & Server",
+    "pageTitle": "On-Demand Revalidation",
+    "kind": "section"
+  },
+  {
     "id": "toc:/docs/revalidation#client-side-refresh",
     "title": "5. Client-Side Surgical Revalidation",
     "href": "/docs/revalidation#client-side-refresh",
@@ -1966,6 +2006,14 @@ export const docSearchIndex: DocSearchItem[] = [
     "id": "toc:/docs/revalidation#refresh-slot",
     "title": "5.4. refreshSlot & router.refreshSlot",
     "href": "/docs/revalidation#refresh-slot",
+    "section": "Data, Rendering & Server",
+    "pageTitle": "On-Demand Revalidation",
+    "kind": "section"
+  },
+  {
+    "id": "toc:/docs/revalidation#auto-client-cache-sync",
+    "title": "5.5. Automatic Client Cache Sync (X-Dinou-Revalidated)",
+    "href": "/docs/revalidation#auto-client-cache-sync",
     "section": "Data, Rendering & Server",
     "pageTitle": "On-Demand Revalidation",
     "kind": "section"
@@ -2161,6 +2209,14 @@ export const docSearchIndex: DocSearchItem[] = [
     "id": "toc:/docs/data-fetching#strategy-14",
     "title": "14. Client Server Functions (User Actions & Mutations)",
     "href": "/docs/data-fetching#strategy-14",
+    "section": "Data, Rendering & Server",
+    "pageTitle": "Data Fetching",
+    "kind": "section"
+  },
+  {
+    "id": "toc:/docs/data-fetching#request-memoization",
+    "title": "Request Memoization with React.cache()",
+    "href": "/docs/data-fetching#request-memoization",
     "section": "Data, Rendering & Server",
     "pageTitle": "Data Fetching",
     "kind": "section"
@@ -3072,8 +3128,16 @@ export const docSearchIndex: DocSearchItem[] = [
     "kind": "section"
   },
   {
+    "id": "toc:/docs/plugins#security-option",
+    "title": "3.8 Security & HTTP Hardening (security)",
+    "href": "/docs/plugins#security-option",
+    "section": "Styling, Assets & Config",
+    "pageTitle": "Plugins",
+    "kind": "section"
+  },
+  {
     "id": "toc:/docs/plugins#plugins-option",
-    "title": "3.8 Plugins Array (plugins)",
+    "title": "3.9 Plugins Array (plugins)",
     "href": "/docs/plugins#plugins-option",
     "section": "Styling, Assets & Config",
     "pageTitle": "Plugins",
@@ -3605,6 +3669,14 @@ export const docSearchIndex: DocSearchItem[] = [
     "id": "toc:/docs/deployment#distributed-cache-scaling",
     "title": "10. Horizontal Scaling & Distributed ISR Cache",
     "href": "/docs/deployment#distributed-cache-scaling",
+    "section": "Build, Deploy & Sovereignty",
+    "pageTitle": "Deployment",
+    "kind": "section"
+  },
+  {
+    "id": "toc:/docs/deployment#runtime-reliability",
+    "title": "10.1 Production Reliability: Edge Hardening, Bounded Memory & HEAD",
+    "href": "/docs/deployment#runtime-reliability",
     "section": "Build, Deploy & Sovereignty",
     "pageTitle": "Deployment",
     "kind": "section"

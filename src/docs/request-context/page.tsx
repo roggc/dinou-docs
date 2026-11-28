@@ -340,7 +340,8 @@ export async function signIn(email: string, password: string) {
 
 export async function signOut() {
   const { res } = getContext();
-  res.clearCookie("session_id", { path: "/" });
+  // Defaults to path: "/" when options.path is omitted
+  res.clearCookie("session_id");
 }`,
                     },
                     {
@@ -376,7 +377,7 @@ export default async function ArticlePage({ params }: PageProps) {
                     Streaming Timing &amp; Redirection
                   </AlertTitle>
                   <AlertDescription className="text-xs text-muted-foreground leading-relaxed mt-1">
-                    Mutations on <code>res</code> (<code>status</code>, <code>setHeader</code>, <code>cookie</code>) must execute <strong>before</strong> HTTP headers are flushed (i.e., outside deferred <code>&lt;Suspense&gt;</code> streaming holes or inside <code>onRequest</code> / Server Functions). For page redirects in Server Components or <code>getProps()</code>, prefer <Link href="/docs/navigation#universal-redirect" className="text-blue-500 hover:underline font-medium"><code>return redirect(&quot;/login&quot;)</code></Link>, which handles HTTP 302, SPA <code>x-rsc-redirect</code>, and post-stream <code>&lt;ClientRedirect /&gt;</code> fallbacks automatically.
+                    Mutations on <code>res</code> that alter HTTP headers (<code>status</code>, <code>setHeader</code>, and <code>httpOnly</code> cookies) must execute <strong>before</strong> headers are flushed (outside deferred <code>&lt;Suspense&gt;</code> streaming holes or inside <code>onRequest</code> / Server Functions). Inside streamed PPR dynamic holes, Dinou still safely supports <code>return redirect(&quot;/login&quot;)</code>, <code>res.redirect()</code>, non-<code>httpOnly</code> <code>res.cookie()</code> / <code>res.clearCookie()</code> (defaulting to <code>path: &quot;/&quot;</code>), and <code>res.status(404)</code> without poisoning the cached static shell. Both <code>redirect()</code> and <code>res.redirect()</code> include built-in open-redirect sanitization.
                   </AlertDescription>
                 </Alert>
               </div>

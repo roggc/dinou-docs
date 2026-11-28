@@ -400,8 +400,9 @@ import type { PageFunctions } from "./dinou";
 // Rebuilds the cached page in the background at most once every 60 seconds
 export const revalidate: PageFunctions["revalidate"] = 60;
 
-// Or as a sync/async function:
-// export const revalidate: PageFunctions["revalidate"] = () => 60;`}
+// Or as a sync/async function (optionally receiving route params for per-entity TTLs):
+// export const revalidate: PageFunctions["revalidate"] = (params) =>
+//   params.slug === "breaking" ? 15 : 3600;`}
                 </CodeBlock>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 not-prose my-6 min-w-0">
@@ -604,6 +605,14 @@ export const allowISG: PageFunctions["allowISG"] = false; // Strict SSG only`}
                   </tbody>
                 </table>
               </div>
+
+              <Alert className="not-prose mt-6">
+                <ServerCog className="h-4 w-4 text-blue-500" />
+                <AlertTitle>RFC 9110 <code>HEAD</code> Request Semantics Across All Modes</AlertTitle>
+                <AlertDescription className="text-xs text-muted-foreground leading-relaxed mt-1">
+                  Every rendering mode—Pure SSG, ISR, ISG, PPR, Dynamic SSR, tombstoned routes, and RSC wire endpoints—natively supports HTTP <code>HEAD</code> requests. Dinou returns a 0-byte body with exact status codes and response headers without triggering cold ISG cache writes, background SWR regeneration, or executing Pure PPR dynamic holes—keeping uptime monitors, load-balancer health probes, and link checkers fast and side-effect free.
+                </AlertDescription>
+              </Alert>
             </section>
 
             {/* Documentation Previous / Next Pager */}

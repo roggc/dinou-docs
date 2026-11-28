@@ -70,13 +70,13 @@ export function RevalidateContract() {
             </tr>
             <tr>
               <td className="p-3 font-mono font-semibold text-primary align-top">
-                <code>Function</code> (sync or async)
+                <code>(params) =&gt; number | false</code> (sync or async)
               </td>
               <td className="p-3 font-semibold text-xs text-amber-600 dark:text-amber-400 align-top">
-                Dynamic Strategy Evaluation
+                Per-Param / Dynamic Strategy Evaluation
               </td>
               <td className="p-3 align-top leading-relaxed">
-                An executable function returning <code>number | false</code>. Dinou executes this function on the server at runtime, enabling conditional rendering strategies based on environment variables, CMS flags, or runtime configuration.
+                An executable function receiving route <code>params</code> and returning <code>number | false</code> (or a <code>Promise</code>). Zero-argument functions evaluate eagerly before <code>getStaticPaths</code> expansion, while parameterized functions evaluate per concrete path/request—enabling per-entity ISR TTLs or opting specific slugs into Dynamic SSR (<code>0</code>).
               </td>
             </tr>
           </tbody>
@@ -219,20 +219,20 @@ export const revalidate: PageFunctions["revalidate"] = 0;`,
             },
             {
               id: "dynamic-fn",
-              label: "pricing/page_functions.ts",
+              label: "articles/[slug]/page_functions.ts",
               language: "typescript",
-              code: `// src/pricing/page_functions.ts
+              code: `// src/articles/[slug]/page_functions.ts
 import type { PageFunctions } from "./dinou";
 
-// Dynamic evaluation: Switch caching strategy based on runtime environment
-export const revalidate: PageFunctions["revalidate"] = async () => {
-  // Disable caching during local development or staging audits
-  if (process.env.NODE_ENV !== "production") {
-    return 0; // Dynamic SSR
+// Per-param evaluation: choose TTL or Dynamic SSR (0) per route parameter
+export const revalidate: PageFunctions["revalidate"] = async (params) => {
+  // Opt a specific high-churn slug into live Dynamic SSR
+  if (params.slug === "breaking-live") {
+    return 0;
   }
 
-  // Cache for 10 minutes in production
-  return 600; // ISR 10m
+  // Short 30s ISR for featured articles, 10m ISR for archival articles
+  return params.slug.startsWith("featured-") ? 30 : 600;
 };`,
             },
             {

@@ -72,6 +72,16 @@ const tocItems = [
     level: 3,
   },
   {
+    id: "rich-serialization-progressive-enhancement",
+    title: "5.4. Rich Types, Binary Uploads & No-JS Progressive Enhancement",
+    level: 3,
+  },
+  {
+    id: "error-handling-cache-sync",
+    title: "5.5. Production Error Redaction & Auto Client Cache Sync",
+    level: 3,
+  },
+  {
     id: "request-context",
     title: "6. Request Context, Cookies & Headers (getContext)",
     level: 2,
@@ -627,20 +637,20 @@ export default async function ProfilePage({ params }: PageProps) {
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-[11px]">
                     <div className="p-2.5 rounded bg-muted/40 border border-border space-y-1">
-                      <div className="font-semibold text-foreground">1. Origin &amp; CSRF Guard (403)</div>
-                      <p className="text-muted-foreground">Validates <code>Origin</code> against <code>Host</code> / <code>X-Forwarded-Host</code> in production and requires <code>x-server-function-call: &quot;1&quot;</code>.</p>
+                      <div className="font-semibold text-foreground">1. Origin, CSRF &amp; Size Guard (403 / 413)</div>
+                      <p className="text-muted-foreground">Enforces exact <code>Origin</code> vs. <code>Host</code> matching (honoring <code>X-Forwarded-Host</code> only when <code>security.trustProxy: true</code> or <code>DINOU_TRUST_PROXY=true</code>, plus optional <code>security.allowedOrigins</code>), blocks <code>Sec-Fetch-Site: cross-site</code> in production, requires <code>x-server-function-call: &quot;1&quot;</code> for JS RPC (while native No-JS forms use strict CSRF + PRG), and enforces streaming body limits returning <code>413 Payload Too Large</code> (<code>1 MB</code> JSON / <code>10 MB</code> multipart by default).</p>
                     </div>
                     <div className="p-2.5 rounded bg-muted/40 border border-border space-y-1">
                       <div className="font-semibold text-foreground">2. Path &amp; _folder Guard (403)</div>
-                      <p className="text-muted-foreground">Verifies target stays inside <code>src/</code>, blocks <code>../</code> traversal, and rejects underscore-escaped <code>_folder</code> segments.</p>
+                      <p className="text-muted-foreground">Verifies target stays inside <code>src/</code>, blocks <code>../</code> and double-encoded traversal, and rejects underscore-escaped <code>_folder</code> segments.</p>
                     </div>
                     <div className="p-2.5 rounded bg-muted/40 border border-border space-y-1">
                       <div className="font-semibold text-foreground">3. Manifest Whitelist (400)</div>
                       <p className="text-muted-foreground">Ensures both the module path and exact export name exist in <code>server-functions-manifest.json</code>.</p>
                     </div>
                     <div className="p-2.5 rounded bg-muted/40 border border-border space-y-1">
-                      <div className="font-semibold text-foreground">4. Context &amp; Flight Stream</div>
-                      <p className="text-muted-foreground">Executes inside <code>AsyncLocalStorage</code> (<code>getContext()</code>) and streams the result via React Flight (<code>text/x-component</code>).</p>
+                      <div className="font-semibold text-foreground">4. Context, Redaction &amp; Flight Stream</div>
+                      <p className="text-muted-foreground">Executes inside <code>AsyncLocalStorage</code> (<code>getContext()</code>), redacts uncaught errors in production unless marked <code>expose</code>/<code>digest</code>, emits <code>X-Dinou-Revalidated</code> client cache hints, and streams results via React Flight (<code>text/x-component</code>).</p>
                     </div>
                   </div>
                 </div>
@@ -1216,6 +1226,136 @@ export async function toggleLikeAction(postId: string) {
                   </p>
                 </div>
               </section>
+
+              {/* 5.4 Rich Types, Binary Uploads & No-JS Progressive Enhancement */}
+              <section
+                id="rich-serialization-progressive-enhancement"
+                className="mt-8 scroll-mt-20 space-y-4"
+              >
+                <h3>
+                  5.4. Rich Types, Binary Uploads &amp; No-JS Progressive Enhancement
+                </h3>
+                <p>
+                  Dinou&apos;s Server Function wire transport goes far beyond plain <code>JSON.stringify</code>—preserving rich JavaScript values, binary payloads, immutable caller <code>FormData</code>, and even native HTML form submissions when JavaScript is disabled:
+                </p>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 not-prose my-4 text-xs">
+                  <div className="p-4 rounded-lg border bg-card space-y-2">
+                    <div className="font-semibold text-foreground flex items-center gap-1.5">
+                      <Sparkles className="h-4 w-4 text-purple-500" />
+                      <span>Rich Isomorphic Argument Codec</span>
+                    </div>
+                    <p className="text-muted-foreground leading-relaxed">
+                      Arguments passed from the browser—both in JSON RPC calls and in <code>multipart/form-data</code> extra args / <code>useActionState</code> <code>prevState</code>—faithfully preserve <code>Date</code>, <code>Map</code>, <code>Set</code>, <code>BigInt</code>, <code>Uint8Array</code> (and all TypedArrays, <code>ArrayBuffer</code>, <code>DataView</code>), <code>RegExp</code>, <code>URL</code>, <code>undefined</code>, <code>-0</code>, <code>NaN</code>, <code>Infinity</code>, and <code>-Infinity</code>. Return values carrying binary buffers also round-trip byte-for-byte without UTF-8 corruption.
+                    </p>
+                  </div>
+
+                  <div className="p-4 rounded-lg border bg-card space-y-2">
+                    <div className="font-semibold text-foreground flex items-center gap-1.5">
+                      <FileCode className="h-4 w-4 text-blue-500" />
+                      <span>Immutable <code>FormData</code> &amp; Multi-File Uploads</span>
+                    </div>
+                    <p className="text-muted-foreground leading-relaxed">
+                      When submitting <code>FormData</code> (including multi-file binary uploads with Unicode/UTF-8 filenames), Dinou clones your caller-owned <code>FormData</code> before attaching internal wire metadata. Inspecting or re-submitting your original <code>FormData</code> instance never leaks internal <code>__dinou_*</code> fields, and file bytes arrive untouched.
+                    </p>
+                  </div>
+
+                  <div className="p-4 rounded-lg border bg-card space-y-2">
+                    <div className="font-semibold text-foreground flex items-center gap-1.5">
+                      <Globe className="h-4 w-4 text-emerald-500" />
+                      <span>True No-JS Progressive Enhancement</span>
+                    </div>
+                    <p className="text-muted-foreground leading-relaxed">
+                      Forms wired with <code>&lt;form action=&#123;serverAction&#125;&gt;</code>—including bound actions (<code>.bind()</code>) and <code>useActionState</code>—work natively even before hydration or with JavaScript completely disabled. Dinou processes the native <code>POST</code> (protected by strict CSRF + manifest allowlist + 413 cap), preserves any <code>Set-Cookie</code> headers, and responds with a clean <code>303 See Other</code> Post/Redirect/Get redirect.
+                    </p>
+                  </div>
+                </div>
+
+                <CodeBlock
+                  language="typescript"
+                  containerClassName="w-full overflow-hidden rounded-lg"
+                >
+{`// src/actions/sync.ts
+"use server";
+
+export async function syncSnapshot(payload: {
+  capturedAt: Date;
+  sequence: bigint;
+  tags: Set<string>;
+  checksum: Uint8Array;
+}) {
+  // All rich types arrive as real native JS instances—not JSON strings!
+  const isRecent = Date.now() - payload.capturedAt.getTime() < 60_000;
+  return {
+    accepted: isRecent,
+    nextSequence: payload.sequence + 1n,
+    echoBytes: new Uint8Array(payload.checksum), // Binary-safe return
+  };
+}`}
+                </CodeBlock>
+              </section>
+
+              {/* 5.5 Production Error Redaction & Auto Client Cache Sync */}
+              <section
+                id="error-handling-cache-sync"
+                className="mt-8 scroll-mt-20 space-y-4"
+              >
+                <h3>
+                  5.5. Production Error Redaction &amp; Automatic Client Cache Sync
+                </h3>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 not-prose my-4 text-xs">
+                  <div className="p-4 rounded-lg border bg-card space-y-2">
+                    <div className="font-semibold text-foreground flex items-center gap-1.5">
+                      <ShieldCheck className="h-4 w-4 text-emerald-500" />
+                      <span>Safe Production Error Redaction (<code>expose</code> / <code>digest</code>)</span>
+                    </div>
+                    <p className="text-muted-foreground leading-relaxed">
+                      In development (<code>NODE_ENV !== &quot;production&quot;</code>), thrown errors forward their full message to speed up debugging. In <strong>production</strong>, Dinou automatically redacts unexpected errors to <code>&quot;Internal Server Error&quot;</code> so database messages, file paths, or stack details never leak to the browser. To intentionally surface a safe validation message in production, attach <code>err.expose = true</code> or a non-empty <code>err.digest</code> string (or return a typed state object via <code>useActionState</code>).
+                    </p>
+                  </div>
+
+                  <div className="p-4 rounded-lg border bg-card space-y-2">
+                    <div className="font-semibold text-foreground flex items-center gap-1.5">
+                      <RefreshCw className="h-4 w-4 text-blue-500" />
+                      <span>Automatic Client Router Cache Invalidation</span>
+                    </div>
+                    <p className="text-muted-foreground leading-relaxed">
+                      Whenever a Server Function calls <code>revalidatePage()</code>, <code>revalidateLayout()</code>, <code>revalidatePath()</code>, or <code>revalidateTag()</code> from <code>&quot;dinou/server&quot;</code>, Dinou automatically emits an <code>X-Dinou-Revalidated</code> response hint (or streaming Flight directive). The browser router intercepts it and surgically purges matching entries from its client-side <code>pageCache</code> and <code>layoutCache</code>—including already-prefetched links—so the next visit shows fresh data immediately without requiring manual <code>fresh: true</code> plumbing.
+                    </p>
+                  </div>
+                </div>
+
+                <CodeBlock
+                  language="typescript"
+                  containerClassName="w-full overflow-hidden rounded-lg"
+                >
+{`// src/actions/billing.ts
+"use server";
+
+import { revalidatePath } from "dinou/server";
+
+class PublicValidationError extends Error {
+  expose = true;
+  digest = "INVALID_COUPON";
+}
+
+export async function applyCoupon(code: string) {
+  if (!/^[A-Z0-9]{4,16}$/.test(code)) {
+    // Message + digest are intentionally preserved in production
+    throw new PublicValidationError("Coupon code must be 4-16 uppercase letters or digits.");
+  }
+
+  // Any unexpected DB/network error thrown below is automatically redacted
+  // to "Internal Server Error" in NODE_ENV=production
+  await db.coupons.apply(code);
+
+  // Purges server ISR cache AND notifies the browser router via X-Dinou-Revalidated
+  await revalidatePath("/checkout");
+  return { ok: true };
+}`}
+                </CodeBlock>
+              </section>
             </section>
 
             {/* 6. Request Context */}
@@ -1262,8 +1402,8 @@ export async function toggleLikeAction(postId: string) {
                     <code>httpOnly</code>, <code>secure</code>, <code>sameSite</code>, <code>maxAge</code>, etc.; if invoked mid-stream after headers are sent, non-<code>httpOnly</code> cookies still sync automatically via Flight stream commands).
                   </li>
                   <li>
-                    <code>context.res.clearCookie(name, options)</code>: Clears a
-                    cookie from the client.
+                    <code>context.res.clearCookie(name, options?)</code>: Clears a
+                    cookie from the client (defaults to <code>path: &quot;/&quot;</code> when omitted so root session cookies clear reliably without boilerplate).
                   </li>
                   <li>
                     <code>context.env</code> / <code>context.ctx</code> &amp; Plugin State: Exposes Edge/Cloudflare bindings as well as custom properties attached by <code>onRequest</code> plugins.
@@ -1328,8 +1468,8 @@ export async function loginAction(formData: FormData) {
 
 export async function logoutAction() {
   const context = getContext();
-  // Clear the cookie upon logout
-  context.res.clearCookie("session_token", { path: "/" });
+  // Clears the cookie upon logout (defaults to path: "/" when omitted)
+  context.res.clearCookie("session_token");
   return { success: true };
 }`}
                 </CodeBlock>
@@ -1353,7 +1493,7 @@ export async function logoutAction() {
                 </div>
                 <ul className="text-sm text-muted-foreground space-y-2 list-disc pl-4">
                   <li>
-                    <strong>In Server Functions (Soft SPA Navigation):</strong> When called inside a Server Function (e.g. form mutations or RPC calls), Dinou automatically performs a smooth client-side transition to the destination route via the SPA router <strong>without a full page reload</strong>.
+                    <strong>In Server Functions (Fresh Soft SPA Navigation / No-JS PRG):</strong> When called inside a Server Function (e.g. form mutations or RPC calls), Dinou automatically navigates to the destination route via the SPA router with <strong><code>&#123; fresh: true &#125;</code></strong> (bypassing stale client cache without a full page reload). If the form was submitted without JavaScript, Dinou emits a native HTTP <code>303 See Other</code> redirect preserving any <code>Set-Cookie</code> headers.
                   </li>
                   <li>
                     <strong>In Server Components (Initial SSR):</strong> If headers have not yet been sent, Dinou issues a clean HTTP 302 redirect for SEO and search engine crawlers. If response streaming has already started, it completes the transition on the client upon hydration.
@@ -1395,7 +1535,7 @@ export async function completeOrder(orderId: string) {
                     <strong>Relative path resolution:</strong> You can pass relative paths such as <code>redirect(&quot;./success&quot;)</code>; Dinou resolves them automatically against the caller&apos;s current route (<code>x-dinou-current-path</code>).
                   </li>
                   <li>
-                    <strong>Built-in Open-Redirect guard:</strong> <code>redirect()</code> enforces internal application paths (<code>/path</code>, rejecting protocol-relative <code>//evil.com</code> or external origins by falling back to <code>&quot;/&quot;</code>).
+                    <strong>Built-in Open-Redirect guard:</strong> <code>redirect()</code> strictly enforces safe internal application paths inside Server Functions—rejecting protocol-relative URLs (<code>//evil.com</code>, <code>///evil.com</code>), backslash variants (<code>/\</code>, <code>\/</code>), dangerous schemes (<code>javascript:</code>, <code>data:</code>, <code>vbscript:</code>), CRLF control characters, and external origins by falling back to <code>&quot;/&quot;</code>.
                   </li>
                 </ul>
               </div>

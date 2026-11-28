@@ -87,6 +87,11 @@ const tocItems = [
     level: 3,
   },
   {
+    id: "ppr-hole-capabilities",
+    title: "3.4. Inside PPR Holes: Metadata Hoisting, HTTP Effects & Isolation",
+    level: 3,
+  },
+  {
     id: "pairwise-hs-slot",
     title: "4. Pairwise #1: Horizontal + Vertical (Layouts + <DinouCacheSlot>)",
     level: 2,
@@ -1379,6 +1384,56 @@ export default function DocPage() {
                   </div>
                 </div>
               </section>
+
+              {/* 3.4 Inside PPR Dynamic Holes: Metadata, HTTP Effects, useId() & Isolation */}
+              <section id="ppr-hole-capabilities" className="mt-8 scroll-mt-20">
+                <h3>3.4. Inside PPR Holes: Metadata Hoisting, HTTP Effects &amp; Isolation</h3>
+                <p>
+                  Because PPR dynamic holes stream <em>after</em> the Static Shell has already been sent to the browser, developers often wonder what React 19 and HTTP primitives still work safely inside a streamed hole. Dinou guarantees full runtime ergonomics inside PPR holes without poisoning the cached Static Shell:
+                </p>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 not-prose my-6 text-xs min-w-0">
+                  <div className="border rounded-lg p-4 bg-card space-y-1.5 min-w-0">
+                    <div className="font-semibold text-foreground flex items-center gap-1.5">
+                      <Sparkles className="h-4 w-4 text-purple-500" />
+                      <span>React 19 Document Metadata Hoisting</span>
+                    </div>
+                    <p className="text-muted-foreground leading-relaxed">
+                      Rendering <code>&lt;title&gt;</code>, <code>&lt;meta&gt;</code>, <code>&lt;link&gt;</code>, or <code>&lt;style precedence=&quot;...&quot;&gt;</code> inside a streamed PPR <code>&lt;Suspense&gt;</code> hole (for example, dynamic user- or query-dependent titles) hoists cleanly into <code>document.head</code> during both SSR streaming and client hydration with zero React <code>#418</code> mismatch.
+                    </p>
+                  </div>
+
+                  <div className="border rounded-lg p-4 bg-card space-y-1.5 min-w-0">
+                    <div className="font-semibold text-foreground flex items-center gap-1.5">
+                      <Globe className="h-4 w-4 text-blue-500" />
+                      <span>Safe Redirects, Cookies &amp; Status Codes</span>
+                    </div>
+                    <p className="text-muted-foreground leading-relaxed">
+                      Inside a PPR hole, calling <code>return redirect(&quot;/login&quot;)</code> or imperative <code>getContext().res.redirect(&quot;/login&quot;)</code> cleanly triggers navigation after shell flush. Non-<code>httpOnly</code> <code>res.cookie()</code> / <code>res.clearCookie()</code> sync to the browser automatically, and <code>res.status(404)</code> behaves safely without poisoning or overwriting the cached Static Shell.
+                    </p>
+                  </div>
+
+                  <div className="border rounded-lg p-4 bg-card space-y-1.5 min-w-0">
+                    <div className="font-semibold text-foreground flex items-center gap-1.5">
+                      <ShieldCheck className="h-4 w-4 text-emerald-500" />
+                      <span>Per-Hole Error Isolation &amp; <code>React.useId()</code> Parity</span>
+                    </div>
+                    <p className="text-muted-foreground leading-relaxed">
+                      Each dynamic hole is isolated inside a dedicated boundary (<code>PprDynamicHoleBoundary</code>): if one streamed widget throws, the Static Shell and healthy sibling holes remain intact and interactive. Both Server and Client <code>React.useId()</code> calls inside PPR holes preserve full-document TreeId parity for accessible form labels and ARIA attributes.
+                    </p>
+                  </div>
+
+                  <div className="border rounded-lg p-4 bg-card space-y-1.5 min-w-0">
+                    <div className="font-semibold text-foreground flex items-center gap-1.5">
+                      <RefreshCw className="h-4 w-4 text-amber-500" />
+                      <span>Fresh SPA Re-Visits &amp; <code>React.cache()</code> Scoping</span>
+                    </div>
+                    <p className="text-muted-foreground leading-relaxed">
+                      Forward SPA navigations (<code>&lt;Link&gt;</code>, <code>router.push</code>) back to a PPR route (<code>Page A → Page B → Page A</code>) automatically re-evaluate dynamic holes fresh instead of replaying stale hole promises. Within a single request, <Link href="/docs/data-fetching#request-memoization" className="underline"><code>React.cache()</code></Link> deduplicates shared fetches across Dynamic Layouts and sibling PPR holes—while automatically isolating cached <code>&lt;DinouCacheSlot&gt;</code> renders so request-private data never leaks into shared cache slots.
+                    </p>
+                  </div>
+                </div>
+              </section>
             </section>
 
             {/* 4. Pairwise Synergy #1: Horizontal + Vertical */}
@@ -1521,6 +1576,9 @@ export default function WorkspacePage() {
                   </li>
                   <li>
                     <strong>Refreshing a <code>Page A</code> Slot While Viewing <code>Page B</code>:</strong> If the user has already visited <code>Page A</code>, navigates to <code>Page B</code> (so <code>Page A</code>&apos;s <code>&quot;page-usage-table&quot;</code> slot is not currently on screen), and triggers an action on <code>Page B</code> that calls <code>refreshSlot(&quot;page-usage-table&quot;)</code> (or its tag <code>refreshSlot(&quot;usage-only&quot;)</code>), Dinou automatically refreshes <code>Page A</code>&apos;s slot in the background. When the user navigates back to <code>Page A</code>, the updated widget is already waiting in memory!
+                  </li>
+                  <li>
+                    <strong>Shared Cross-Route Slot Propagation &amp; Multi-Instance Deduplication:</strong> If two separate routes render a <code>&lt;DinouCacheSlot&gt;</code> with the same <code>id</code> (e.g. a shared promo banner or ticker), refreshing it on Route A immediately propagates the fresh slot payload on first hit to Route B without re-executing Route B&apos;s page component. Likewise, if multiple mounted instances of the same slot <code>id</code> appear on screen simultaneously, <code>refreshSlot(id)</code> deduplicates them into a single network request and updates every instance together. (In pure static exports generated with <code>dinou export-static</code>, <code>refreshSlot()</code> resolves cleanly as a safe no-op.)
                   </li>
                 </ul>
               </section>
@@ -1665,6 +1723,16 @@ export const getCacheTags: PageFunctions["getCacheTags"] = ["dashboard-home-tag"
                       </tr>
                     </tbody>
                   </table>
+                </div>
+
+                <div className="border rounded-lg p-4 bg-muted/20 border-border text-xs text-muted-foreground space-y-1.5 not-prose my-4">
+                  <div className="font-semibold text-foreground flex items-center gap-1.5">
+                    <Layers className="h-4 w-4 text-sky-500" />
+                    <span>Asymmetric Multi-Level Chains (<code>S → D → S</code>, <code>L1 PPR → L2 Dynamic → Page PPR</code>)</span>
+                  </div>
+                  <p className="leading-relaxed">
+                    Horizontal + Temporal segmentation works cleanly across deeply nested asymmetric trees—for example, a Static or PPR root layout (<code>L1</code>) wrapping a Dynamic mid-level layout (<code>L2</code>, via <code>revalidate = 0</code> or implicit cookie/header bailout, even with parallel <code>@slots</code>) that wraps a Static or PPR leaf page (<code>P</code>). Dinou preserves cached static/PPR ancestors and leaf pages instead of collapsing the entire chain into uncached SSR.
+                  </p>
                 </div>
               </section>
             </section>
@@ -1832,6 +1900,16 @@ export default function FeedPage() {
   );
 }`}
                 </CodeBlock>
+
+                <div className="border rounded-lg p-4 bg-muted/20 border-border text-xs text-muted-foreground space-y-1.5 not-prose my-4">
+                  <div className="font-semibold text-foreground flex items-center gap-1.5">
+                    <ShieldCheck className="h-4 w-4 text-emerald-500" />
+                    <span>Multi-Tenant Privacy &amp; Plugin Context Inside <code>revalidate=&#123;0&#125;</code> Slots</span>
+                  </div>
+                  <p className="leading-relaxed">
+                    Slots configured with <code>revalidate=&#123;0&#125;</code> intentionally bypass server-side stampede coalescing so concurrent requests from User A and User B never share an in-flight render. They also inherit all custom properties attached to <code>context</code> by your <Link href="/docs/plugins#on-request-lifecycle" className="underline"><code>plugin.onRequest</code></Link> hooks (such as <code>getContext().user</code> or <code>getContext().tenant</code>), even during standalone <code>refreshSlot()</code> requests.
+                  </p>
+                </div>
               </section>
             </section>
 

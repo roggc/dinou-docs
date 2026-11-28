@@ -319,8 +319,10 @@ export default function Page() {
                       Server bundles and internal build manifests are physically isolated in <code>.dinou/dist1</code>{" "}
                       so <code>.dinou/dist3</code> remains a pure public static webroot (meaning you can also place a
                       PWA <code>public/manifest.json</code> in <code>public/</code> without naming conflicts). Hidden
-                      dotfiles (such as <code>.env</code> or <code>.git</code>) are strictly blocked from public HTTP
-                      access, while RFC 8615 <code>/.well-known/*</code> routes remain publicly reachable.
+                      dotfiles (such as <code>.env</code> or <code>.git</code>), double-encoded path traversal probes
+                      (<code>%252e%252e</code>, <code>%255c</code>, <code>%2500</code>), and symlink escapes outside
+                      the static webroot (verified via <code>fs.realpathSync()</code>) are strictly blocked from
+                      public HTTP access, while RFC 8615 <code>/.well-known/*</code> routes remain publicly reachable.
                     </p>
                   </AlertDescription>
                 </Alert>

@@ -41,6 +41,7 @@ const tocItems = [
   { id: "docker-pure-binary", title: "9.1 Ultra-Lightweight Standalone Binary Container (Recommended)", level: 3 },
   { id: "docker-standard-node", title: "9.2 Standard Node.js Multi-Stage Container", level: 3 },
   { id: "distributed-cache-scaling", title: "10. Horizontal Scaling & Distributed ISR Cache", level: 2 },
+  { id: "runtime-reliability", title: "10.1 Production Reliability: Edge Hardening, Bounded Memory & HEAD", level: 3 },
   { id: "environment-secrets", title: "11. Managing Production Environment Secrets", level: 2 },
   { id: "deployment-checklist", title: "12. Production Pre-Flight Checklist", level: 2 },
 ];
@@ -796,8 +797,46 @@ export default defineConfig({
                   <span>Automatic Build-Time SSG Hydration</span>
                 </div>
                 <p className="text-xs text-muted-foreground leading-relaxed">
-                  During <code>dinou build</code>, Dinou automatically writes build-time SSG pages to <code>.dinou/dist2</code> without touching your remote Redis cluster. At runtime, <code>RedisStorage</code> (as well as <code>CloudflareKVStorage</code> via <code>/__dinou_dist2</code> and <code>DenoKVStorage</code>) lazily hydrates missing build-time artifacts from disk while respecting tag/path invalidation timestamps across every replica.
+                  During <code>dinou build</code>, Dinou automatically writes build-time SSG pages to <code>.dinou/dist2</code> without touching your remote Redis cluster. At runtime, <code>RedisStorage</code> (as well as <code>CloudflareKVStorage</code> via <code>/__dinou_dist2</code> and <code>DenoKVStorage</code>) lazily hydrates missing build-time artifacts from disk while respecting tag/path invalidation timestamps and distributed tombstones across every replica.
                 </p>
+              </div>
+
+              <div id="runtime-reliability" className="mt-8 space-y-4 scroll-mt-20">
+                <h3 className="text-lg font-bold">10.1 Production Reliability: Edge Hardening, Bounded Memory &amp; <code>HEAD</code></h3>
+                <p>
+                  Beyond horizontal cache adapters, Dinou&apos;s production server engines ship with built-in operational safeguards designed for long-running containers, serverless functions, and globally distributed Edge isolates:
+                </p>
+                <div className="grid gap-4 sm:grid-cols-3 not-prose my-4 text-xs">
+                  <div className="p-4 rounded-lg border bg-card space-y-2">
+                    <div className="font-semibold text-foreground flex items-center gap-1.5">
+                      <Cloud className="h-4 w-4 text-amber-500" />
+                      <span>Distributed Edge Storage</span>
+                    </div>
+                    <p className="text-muted-foreground leading-relaxed">
+                      <code>CloudflareKVStorage</code> enforces cross-isolate tombstones and tag invalidations, resolves tag queries via zero-<code>kv.get()</code> <code>kv.list()</code> metadata discovery, and automatically handles <code>&gt;1024 B</code> KV metadata overflow. <code>DenoKVStorage</code> provides cross-isolate tombstones and atomic multi-chunk cleanup.
+                    </p>
+                  </div>
+
+                  <div className="p-4 rounded-lg border bg-card space-y-2">
+                    <div className="font-semibold text-foreground flex items-center gap-1.5">
+                      <Server className="h-4 w-4 text-blue-500" />
+                      <span>Bounded LRU Memory</span>
+                    </div>
+                    <p className="text-muted-foreground leading-relaxed">
+                      Every in-memory server registry (slot descriptors, generation counters, route-match LRU, dynamic-mode cache, CSS modules cache) uses deterministic LRU/TTL caps (tunable via <code>DINOU_MAX_*</code> env vars), and scanner-bot <code>404</code> bursts incur zero cache allocations so RAM stays flat over weeks of uptime.
+                    </p>
+                  </div>
+
+                  <div className="p-4 rounded-lg border bg-card space-y-2">
+                    <div className="font-semibold text-foreground flex items-center gap-1.5">
+                      <Zap className="h-4 w-4 text-emerald-500" />
+                      <span>RFC 9110 <code>HEAD</code> Semantics</span>
+                    </div>
+                    <p className="text-muted-foreground leading-relaxed">
+                      Health checks, uptime monitors, and link crawlers issuing <code>HEAD</code> requests receive 0-byte bodies with exact status codes and headers across static, PPR, dynamic, tombstoned, and RSC routes—without triggering cold ISG writes, background SWR refreshes, or executing Pure PPR dynamic holes.
+                    </p>
+                  </div>
+                </div>
               </div>
             </section>
 
@@ -843,7 +882,7 @@ export default defineConfig({
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span><strong>HTTPS &amp; Reverse Proxy Headers:</strong> Ensure TLS termination is active (automatic on Netlify, Cloudflare, Deno Deploy, Railway, and Fly.io; use Caddy or Nginx with Let&apos;s Encrypt on self-hosted VPS hosts).</span>
+                    <span><strong>HTTPS, Reverse Proxy &amp; CSRF <code>trustProxy</code>:</strong> Ensure TLS termination is active (automatic on Netlify, Cloudflare, Deno Deploy, Railway, and Fly.io; use Caddy or Nginx with Let&apos;s Encrypt on self-hosted VPS hosts). Whenever Dinou runs behind a reverse proxy or load balancer that sets <code>X-Forwarded-Host</code>, explicitly enable <code>security: &#123; trustProxy: true &#125;</code> in <Link href="/docs/plugins#security-option" className="underline"><code>dinou.config.ts</code></Link> (or set <code>DINOU_TRUST_PROXY=true</code>) so Server Function CSRF validation trusts your public domain—Dinou keeps <code>trustProxy: false</code> by default to prevent header spoofing.</span>
                   </li>
                 </ul>
               </div>

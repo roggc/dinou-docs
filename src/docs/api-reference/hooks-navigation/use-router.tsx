@@ -130,7 +130,7 @@ export function UseRouterSection() {
           <span>Client Cache &amp; Refresh Architecture</span>
         </h4>
         <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
-          Dinou maintains an in-memory client-side cache (<code>pageCache</code> and <code>layoutCache</code>) to guarantee instant, 0ms latency when users navigate between previously visited routes. Understanding how to manage this cache is essential when mutating data or building real-time dashboards.
+          Dinou maintains bounded LRU in-memory client caches (<code>pageCache</code>: 50, <code>layoutCache</code>: 50, <code>scrollCache</code>: 100, unmounted slots: 50) to guarantee instant, 0ms latency without unbounded memory growth in long-lived SPA tabs. Whenever a Server Function calls <code>revalidatePage</code>, <code>revalidateLayout</code>, <code>revalidatePath</code>, or <code>revalidateTag</code>, Dinou automatically emits an <code>X-Dinou-Revalidated</code> hint that purges matching client entries (including prefetches); forward navigations to PPR routes also automatically re-evaluate dynamic holes fresh on re-visits.
         </p>
 
         <div className="grid md:grid-cols-2 gap-4 my-4 not-prose text-xs">

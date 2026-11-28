@@ -287,7 +287,7 @@ export default function Page() {
                 </div>
 
                 <p className="text-sm text-muted-foreground">
-                  Catch-all segments (<code>[...slug]</code>) consume all remaining path segments into a string array. Because they consume the remainder of the URL, Catch-all segments must always be the <strong>terminal (last) segment</strong> of a path definition.
+                  Catch-all segments (<code>[...slug]</code>) consume remaining path segments into a string array. While they are most commonly used as the terminal segment of a route, Dinou&apos;s route matcher also supports <strong>backtracking</strong> over <code>[[param]]</code>, <code>[...param]</code>, and <code>[[...param]]</code> directories when more specific descendant routes exist beneath them (for example, <code>src/docs/[...section]/view/page.tsx</code> or <code>src/opt/[[locale]]/about/page.tsx</code>). Dynamic parameters and <code>&lt;DinouCacheSlot&gt;</code> IDs also support Unicode characters, spaces, and percent-encoded URL segments canonically across SSG, ISG, RSC, and client navigation.
                 </p>
               </div>
 
@@ -749,7 +749,7 @@ export default function DashboardLayout({
                   4.4. Error Pages (error.tsx)
                 </h3>
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  Create an <code>error.tsx</code> file in any route directory to catch and isolate runtime errors locally. If an exception occurs in a child component, Dinou bubbles up to the closest <code>error.tsx</code>, rendering it while keeping all parent layouts interactive:
+                  Create an <code>error.tsx</code> file in any route directory to catch and isolate runtime errors locally. If an exception occurs in a child component, Dinou bubbles up to the closest <code>error.tsx</code>, rendering it while keeping all parent layouts interactive—and <strong>preserving cached static/PPR ancestor layouts without re-executing them</strong>. When <code>error.tsx</code> is a Client Component (<code>&quot;use client&quot;</code>), Dinou automatically injects a <strong><code>reset()</code></strong> recovery callback that evicts the failed route/layout from the client router cache and retries rendering cleanly. You can even render <code>&lt;DinouCacheSlot&gt;</code> fragments inside <code>error.tsx</code>.
                 </p>
 
                 <TabbedCodeBlock
@@ -759,14 +759,30 @@ export default function DashboardLayout({
                       label: 'Contextual "./dinou" (Recommended)',
                       language: "tsx",
                       code: `// src/dashboard/[teamId]/error.tsx
+"use client";
+
 import type { ErrorProps } from "./dinou";
 
-// Auto-infers params.teamId and types the captured error (works in intermediate & @slot folders too)
-export default function DashboardError({ error, params }: ErrorProps) {
+// Auto-infers params.teamId, error.digest, and the injected reset() recovery callback
+export default function DashboardError({ error, params, reset }: ErrorProps) {
   return (
-    <div className="p-6 rounded-xl border border-rose-500/20 bg-rose-50/20">
+    <div className="p-6 rounded-xl border border-rose-500/20 bg-rose-50/20 space-y-3">
       <h3 className="text-rose-600 font-bold">Failed to load team {params.teamId}</h3>
-      <p className="text-xs text-muted-foreground mt-1">{error.message}</p>
+      <p className="text-xs text-muted-foreground">{error.message}</p>
+      {error.digest && (
+        <p className="text-[11px] font-mono text-muted-foreground">
+          Reference ID: {error.digest}
+        </p>
+      )}
+      {reset && (
+        <button
+          type="button"
+          onClick={reset}
+          className="px-3 py-1.5 text-xs font-medium rounded-md bg-rose-600 text-white hover:bg-rose-700"
+        >
+          Try Again
+        </button>
+      )}
       {error.stack && (
         <pre className="mt-3 p-3 bg-slate-900 text-slate-100 rounded text-xs overflow-auto">
           {error.stack}
@@ -781,21 +797,29 @@ export default function DashboardError({ error, params }: ErrorProps) {
                       label: 'Explicit Pattern ("dinou")',
                       language: "tsx",
                       code: `// src/dashboard/[teamId]/error.tsx
+"use client";
+
 import type { ErrorProps } from "dinou";
 
 // Explicit segment pattern generic (supports page, intermediate, and @slot boundaries)
 export default function DashboardError({
   error,
   params,
+  reset,
 }: ErrorProps<"/dashboard/[teamId]">) {
   return (
-    <div className="p-6 rounded-xl border border-rose-500/20 bg-rose-50/20">
+    <div className="p-6 rounded-xl border border-rose-500/20 bg-rose-50/20 space-y-3">
       <h3 className="text-rose-600 font-bold">Failed to load team {params.teamId}</h3>
-      <p className="text-xs text-muted-foreground mt-1">{error.message}</p>
-      {error.stack && (
-        <pre className="mt-3 p-3 bg-slate-900 text-slate-100 rounded text-xs overflow-auto">
-          {error.stack}
-        </pre>
+      <p className="text-xs text-muted-foreground">{error.message}</p>
+      {error.digest && (
+        <p className="text-[11px] font-mono text-muted-foreground">
+          Reference ID: {error.digest}
+        </p>
+      )}
+      {reset && (
+        <button type="button" onClick={reset} className="btn-primary text-xs">
+          Try Again
+        </button>
       )}
     </div>
   );
@@ -806,24 +830,28 @@ export default function DashboardError({
                       label: "Inline ErrorParams",
                       language: "tsx",
                       code: `// src/dashboard/[teamId]/error.tsx
+"use client";
+
 import type { ErrorParams } from "dinou";
 
 // Alternative: inline typing using the ErrorParams utility
 export default function DashboardError({
   error,
   params,
+  reset,
 }: {
-  error: Error;
+  error: Error & { digest?: string };
   params: ErrorParams<"/dashboard/[teamId]">;
+  reset?: () => void;
 }) {
   return (
-    <div className="p-6 rounded-xl border border-rose-500/20 bg-rose-50/20">
+    <div className="p-6 rounded-xl border border-rose-500/20 bg-rose-50/20 space-y-3">
       <h3 className="text-rose-600 font-bold">Failed to load team {params.teamId}</h3>
-      <p className="text-xs text-muted-foreground mt-1">{error.message}</p>
-      {error.stack && (
-        <pre className="mt-3 p-3 bg-slate-900 text-slate-100 rounded text-xs overflow-auto">
-          {error.stack}
-        </pre>
+      <p className="text-xs text-muted-foreground">{error.message}</p>
+      {reset && (
+        <button type="button" onClick={reset} className="btn-primary text-xs">
+          Try Again
+        </button>
       )}
     </div>
   );
@@ -833,7 +861,7 @@ export default function DashboardError({
                 />
 
                 <p className="text-xs text-muted-foreground">
-                  <strong>Security Note:</strong> For production deployments, <code>error.stack</code> is automatically stripped by Dinou to prevent internal file paths and system details from leaking. In development mode, the full cleaned stack trace is provided.
+                  <strong>Production Security &amp; Hydration Parity:</strong> In production deployments (<code>NODE_ENV=production</code>), Dinou automatically strips <code>error.stack</code> and redacts untrusted <code>error.message</code> values to prevent internal file paths or database details from leaking. Intentional server errors carrying a non-empty <code>error.digest</code> (or <code>error.expose = true</code>) preserve their message and propagate <code>error.digest</code> seamlessly from SSR through client hydration with zero React <code>#418</code> mismatches.
                 </p>
               </div>
 
@@ -843,7 +871,7 @@ export default function DashboardError({
                   4.5. Custom 404 Pages (not_found.tsx)
                 </h3>
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  Define custom 404 views by placing <code>not_found.tsx</code> in any route or intermediate directory (with or without a sibling <code>page.tsx</code>). When an unmatched URL segment is requested or <code>validateParams</code> / <code>allowISG: false</code> rejects a request, Dinou bubbles up to render the closest <code>not_found.tsx</code> template inside its enclosing layout.
+                  Define custom 404 views by placing <code>not_found.tsx</code> in any route or intermediate directory (with or without a sibling <code>page.tsx</code>). When an unmatched URL segment is requested or <code>validateParams</code> / <code>allowISG: false</code> rejects a request, Dinou bubbles up to render the closest <code>not_found.tsx</code> template inside its enclosing layout—reusing cached static/PPR ancestor layouts without re-executing healthy ancestor layouts.
                 </p>
 
                 <TabbedCodeBlock

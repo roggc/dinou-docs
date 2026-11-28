@@ -300,7 +300,7 @@ npm run build:vendors`}
             <section id="when-to-eject" className="mt-12 scroll-mt-20">
               <h2>When to Consider Ejecting</h2>
               <p>
-                Most applications never need to eject—Dinou&apos;s <Link href="/docs/plugins">Configuration &amp; Plugin System (<code>dinou.config.ts</code>)</Link> deliberately covers <code>onRequest</code> middleware, Node <code>configureServer</code> hooks, <code>setupFiles</code>, pluggable <code>storage</code> adapters, custom <code>assetExtensions</code>, <code>ppr</code>, <code>allowISG</code>, <code>reactCompiler</code>, and <code>reactStrictMode</code> without adding configuration bloat. Ejecting becomes genuinely valuable when you need capabilities that live below <code>dinou.config.ts</code>:
+                Most applications never need to eject—Dinou&apos;s <Link href="/docs/plugins">Configuration &amp; Plugin System (<code>dinou.config.ts</code>)</Link> deliberately covers <code>onRequest</code> middleware, Node <code>configureServer</code> hooks, <code>setupFiles</code>, pluggable <code>storage</code> adapters, custom <code>assetExtensions</code>, HTTP <code>security</code> hardening, <code>ppr</code>, <code>allowISG</code>, <code>reactCompiler</code>, and <code>reactStrictMode</code> without adding configuration bloat. Ejecting becomes genuinely valuable when you need capabilities that live below <code>dinou.config.ts</code>:
               </p>
 
               <div className="grid gap-4 sm:grid-cols-2 not-prose my-6">

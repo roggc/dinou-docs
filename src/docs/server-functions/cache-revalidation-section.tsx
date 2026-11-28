@@ -13,7 +13,10 @@ export function CacheRevalidationSection() {
         When a Server Action mutates data in a database, static SSG pages
         and ISR caches might still hold stale content. Dinou provides
         on-demand invalidation utilities exported from{" "}
-        <code>&quot;dinou/server&quot;</code>:
+        <code>&quot;dinou/server&quot;</code>—and automatically emits an{" "}
+        <code>X-Dinou-Revalidated</code> response hint so the browser router
+        also purges matching client-side <code>pageCache</code> /{" "}
+        <code>layoutCache</code> entries:
       </p>
 
       <div className="grid gap-6 md:grid-cols-2 not-prose my-6">

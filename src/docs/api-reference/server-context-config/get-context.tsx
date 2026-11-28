@@ -90,7 +90,7 @@ export function GetContextSection() {
               </div>
               <div>
                 <strong className="text-foreground font-mono">res.clearCookie(name, options?):</strong>
-                <div className="text-[11px]">Expires and clears an existing HTTP cookie.</div>
+                <div className="text-[11px]">Expires and clears an existing HTTP cookie (defaults to <code>path: &quot;/&quot;</code> when omitted).</div>
               </div>
               <div>
                 <strong className="text-foreground font-mono">res.setHeader(name, value):</strong>
@@ -102,7 +102,7 @@ export function GetContextSection() {
               </div>
               <div>
                 <strong className="text-foreground font-mono">res.redirect(status?, url):</strong>
-                <div className="text-[11px]">Executes a native HTTP redirect (defaults to status <code>302</code>).</div>
+                <div className="text-[11px]">Executes a sanitized HTTP redirect (defaults to status <code>302</code>) with built-in open-redirect protection; also works inside PPR dynamic holes.</div>
               </div>
             </div>
           </div>

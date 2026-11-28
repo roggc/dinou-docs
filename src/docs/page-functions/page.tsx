@@ -269,7 +269,10 @@ export interface RouteSegmentConfig<
   ppr?: boolean | (() => boolean | Promise<boolean>);
 
   // Cache & revalidation strategy (< 1 = Dynamic SSR, >= 1 = ISR, false = Static)
-  revalidate?: number | false | (() => number | false | Promise<number | false>);
+  revalidate?:
+    | number
+    | false
+    | ((params: TParams) => number | false | Promise<number | false>);
 
   // Cache tags for on-demand invalidation via revalidateTag(tag)
   getCacheTags?: string[] | ((params?: TParams) => string[] | Promise<string[]>);
@@ -2188,14 +2191,14 @@ export const allowISG: PageFunctions["allowISG"] = true; // New posts under "alp
 
               <div className="space-y-4">
                 <p className="font-semibold text-sm text-muted-foreground">
-                  Type-Safe Examples: Constant or Function Declaration
+                  Type-Safe Examples: Constant, 0-Arg Function, or Per-Param <code>revalidate(params)</code>
                 </p>
                 <CodeBlock
                   language="typescript"
                   containerClassName="w-full overflow-hidden rounded-lg"
                 >
 {`// src/posts/[id]/page_functions.ts
-import type { PageFunctions } from "dinou";
+import type { PageFunctions } from "./dinou";
 import { getArticleStatus } from "@/lib/articles";
 
 // 1. Force Dynamic SSR on every request (< 1 or 0, replaces legacy 'dynamic' export)
@@ -2207,9 +2210,12 @@ export const revalidate: PageFunctions["revalidate"] = 0;
 // 3. Pure Static (SSG): Cached indefinitely until on-demand invalidation
 // export const revalidate: PageFunctions["revalidate"] = false;
 
-// 4. Type-safe async function: adjust TTL dynamically based on content volatility
-// export const revalidate: PageFunctions["revalidate"] = async () => {
-//   const status = await getArticleStatus();
+// 4. Per-param sync/async function: choose TTL or Dynamic SSR (0) per entity!
+//    - 0-arg functions (() => 0) evaluate eagerly before getStaticPaths expansion.
+//    - Parameterized functions ((params) => ...) receive concrete route params per path/request.
+// export const revalidate: PageFunctions["revalidate"] = async (params) => {
+//   if (params.id === "live-feed") return 0; // Dynamic SSR for a single volatile slug
+//   const status = await getArticleStatus(params.id);
 //   return status.isBreakingNews ? 15 : 3600; // 15s for breaking news, 1h for standard stories
 // };`}
                 </CodeBlock>
