@@ -2193,32 +2193,83 @@ export const allowISG: PageFunctions["allowISG"] = true; // New posts under "alp
                 <p className="font-semibold text-sm text-muted-foreground">
                   Type-Safe Examples: Constant, 0-Arg Function, or Per-Param <code>revalidate(params)</code>
                 </p>
-                <CodeBlock
-                  language="typescript"
-                  containerClassName="w-full overflow-hidden rounded-lg"
-                >
-{`// src/posts/[id]/page_functions.ts
+                <div className="not-prose">
+                  <TabbedCodeBlock
+                    defaultTab="dynamic-ssr"
+                    tabs={[
+                      {
+                        id: "dynamic-ssr",
+                        label: "Dynamic SSR (0)",
+                        language: "typescript",
+                        code: `// src/cart/page_functions.ts
+import type { PageFunctions } from "./dinou";
+
+// Force Dynamic SSR on every request (< 1 or 0; replaces legacy 'dynamic' export).
+// Bypasses static storage cache and sends Cache-Control: no-store headers.
+export const revalidate: PageFunctions["revalidate"] = 0;`,
+                      },
+                      {
+                        id: "isr-seconds",
+                        label: "ISR (60s)",
+                        language: "typescript",
+                        code: `// src/blog/page_functions.ts
+import type { PageFunctions } from "./dinou";
+
+// Incremental Static Regeneration: serves cached HTML/RSC immediately and
+// regenerates in the background at most once every 60 seconds (stale-while-revalidate).
+export const revalidate: PageFunctions["revalidate"] = 60;`,
+                      },
+                      {
+                        id: "pure-static",
+                        label: "Pure Static (false)",
+                        language: "typescript",
+                        code: `// src/about/page_functions.ts
+import type { PageFunctions } from "./dinou";
+
+// Pure Static (SSG): pre-rendered and cached indefinitely until explicitly purged
+// via revalidatePage(), revalidateLayout(), revalidatePath(), or revalidateTag().
+export const revalidate: PageFunctions["revalidate"] = false;`,
+                      },
+                      {
+                        id: "zero-arg-fn",
+                        label: "0-Arg Function",
+                        language: "typescript",
+                        code: `// src/pricing/page_functions.ts
+import type { PageFunctions } from "./dinou";
+
+// Zero-argument sync/async function: evaluated eagerly before getStaticPaths expansion.
+// Ideal for switching strategy based on environment variables or global feature flags.
+export const revalidate: PageFunctions["revalidate"] = async () => {
+  if (process.env.PREVIEW_MODE === "true") {
+    return 0; // Live Dynamic SSR in preview environments
+  }
+  return 600; // 10-minute ISR in production
+};`,
+                      },
+                      {
+                        id: "per-param-fn",
+                        label: "Per-Param (params)",
+                        language: "typescript",
+                        code: `// src/posts/[id]/page_functions.ts
 import type { PageFunctions } from "./dinou";
 import { getArticleStatus } from "@/lib/articles";
 
-// 1. Force Dynamic SSR on every request (< 1 or 0, replaces legacy 'dynamic' export)
-export const revalidate: PageFunctions["revalidate"] = 0;
+// Parameterized sync/async function: evaluated per concrete route path/request.
+// params.id is strictly typed as string via route-contextual "./dinou".
+export const revalidate: PageFunctions["revalidate"] = async (params) => {
+  // Opt a single high-churn slug into live Dynamic SSR
+  if (params.id === "live-feed") {
+    return 0;
+  }
 
-// 2. Incremental Static Regeneration (re-evaluates every 60 seconds)
-// export const revalidate: PageFunctions["revalidate"] = 60;
-
-// 3. Pure Static (SSG): Cached indefinitely until on-demand invalidation
-// export const revalidate: PageFunctions["revalidate"] = false;
-
-// 4. Per-param sync/async function: choose TTL or Dynamic SSR (0) per entity!
-//    - 0-arg functions (() => 0) evaluate eagerly before getStaticPaths expansion.
-//    - Parameterized functions ((params) => ...) receive concrete route params per path/request.
-// export const revalidate: PageFunctions["revalidate"] = async (params) => {
-//   if (params.id === "live-feed") return 0; // Dynamic SSR for a single volatile slug
-//   const status = await getArticleStatus(params.id);
-//   return status.isBreakingNews ? 15 : 3600; // 15s for breaking news, 1h for standard stories
-// };`}
-                </CodeBlock>
+  // Choose ISR TTL dynamically per entity (15s for breaking news, 1h for standard stories)
+  const status = await getArticleStatus(params.id);
+  return status.isBreakingNews ? 15 : 3600;
+};`,
+                      },
+                    ]}
+                  />
+                </div>
               </div>
 
               <Alert className="not-prose mt-4">
