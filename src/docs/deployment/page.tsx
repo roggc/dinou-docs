@@ -904,7 +904,7 @@ export default defineConfig({
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span><strong>Immutable Asset Caching:</strong> Content-hashed client JS/CSS bundles and fingerprinted files in <code>/assets/*</code> are served with <code>Cache-Control: public, max-age=31536000, immutable</code> automatically across Dinou&apos;s Node, Bun, and Deno servers and edge CDNs.</span>
+                    <span><strong>Immutable &amp; Conditional Asset Caching (<code>ETag</code> / <code>304</code>):</strong> Content-hashed client JS/CSS bundles and fingerprinted files in <code>/assets/*</code> are served with <code>Cache-Control: public, max-age=31536000, immutable</code>, while mutable <code>public/</code> files include lightweight <code>ETag</code> version fingerprints so browsers receive zero-byte <code>304 Not Modified</code> responses when unchanged (saving bandwidth while picking up updates immediately on redeploy) across Node, Bun, and Deno.</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />

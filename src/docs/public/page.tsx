@@ -306,14 +306,21 @@ export default function Page() {
 
                 <Alert className="not-prose mt-4">
                   <Globe className="h-4 w-4 text-blue-500" />
-                  <AlertTitle>Smart Cache-Control &amp; Path Hardening</AlertTitle>
+                  <AlertTitle>Smart Cache-Control, Automatic ETag (304) &amp; Path Hardening</AlertTitle>
                   <AlertDescription className="text-xs space-y-1.5 mt-1">
                     <p>
                       Because files in <code>public/</code> have fixed, unhashed filenames, Dinou serves them with{" "}
                       <code>Cache-Control: public, max-age=0, must-revalidate</code> so updates to{" "}
                       <code>/sitemap.xml</code>, <code>/robots.txt</code>, or <code>/images/og-image.png</code> take
-                      effect immediately on redeploy. Content-hashed build outputs (<code>/assets/*</code> and hashed
-                      bundler chunks) automatically receive <code>Cache-Control: public, max-age=31536000, immutable</code>.
+                      effect immediately on redeploy. To avoid re-downloading unchanged files on every visit, Dinou&apos;s
+                      Node.js, Bun, and Deno servers also attach a lightweight <strong><code>ETag</code></strong>{" "}
+                      (a tiny version fingerprint built from file size and modification time, <code>W/&quot;size-mtime&quot;</code>).
+                      On repeat visits, the browser sends that fingerprint back in <code>If-None-Match</code> asking{" "}
+                      <em>&quot;has this file changed?&quot;</em>—if not, Dinou replies{" "}
+                      <strong><code>304 Not Modified</code></strong> with 0 body bytes so the browser reuses its local
+                      copy instantly without downloading the file again. Content-hashed build outputs (<code>/assets/*</code>{" "}
+                      and hashed bundler chunks) receive <code>Cache-Control: public, max-age=31536000, immutable</code>{" "}
+                      (plus <code>ETag</code>), letting browsers cache them for a full year with zero revalidation roundtrips.
                     </p>
                     <p>
                       Server bundles and internal build manifests are physically isolated in <code>.dinou/dist1</code>{" "}

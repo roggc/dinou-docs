@@ -1381,7 +1381,7 @@ export function LiveAnalyticsButton() {
                       <TableRow>
                         <TableCell className="font-mono text-xs font-semibold">DenoKVStorage</TableCell>
                         <TableCell className="text-xs">Deno Deploy / Deno KV</TableCell>
-                        <TableCell className="text-xs text-muted-foreground">Built-in distributed ACID key-value store auto-bound via <code>Deno.openKv()</code> (zero config) with cross-isolate tombstones, tag invalidations, atomic multi-chunk cleanup, and bounded <code>timeoutMs</code> (default <code>5000</code> ms).</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">Built-in distributed ACID key-value store auto-bound via <code>Deno.openKv()</code> (zero config) with cross-isolate tombstones, tag invalidations, batched chunk writes for large pages/slots (&gt;800 KiB), atomic multi-chunk cleanup, and bounded <code>timeoutMs</code> (default <code>5000</code> ms).</TableCell>
                       </TableRow>
                       <TableRow>
                         <TableCell className="font-mono text-xs font-semibold">MemoryStorage</TableCell>

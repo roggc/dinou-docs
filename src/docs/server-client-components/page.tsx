@@ -486,6 +486,9 @@ export function Counter({ initial = 0 }: { initial?: number }) {
                 <p className="text-sm text-muted-foreground leading-relaxed">
                   <strong>Exception — Server Functions (<code>&quot;use server&quot;</code>):</strong> Modules or exported functions marked with <code>&quot;use server&quot;</code> <em>can</em> be imported directly into Client Components. Dinou compiles them into lightweight RPC stubs for the browser while keeping their implementation strictly on the server.
                 </p>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  <strong>Third-Party <code>&quot;use client&quot;</code> Packages in <code>node_modules</code>:</strong> Server Components can also import interactive UI components directly from third-party npm libraries that ship their own <code>&quot;use client&quot;</code> directive—including scoped packages (<code>@scope/ui</code>), ESM (<code>.mjs</code>), CommonJS (<code>.cjs</code>/<code>.js</code>), and wildcard <code>&quot;exports&quot;</code> subpaths (e.g. <code>&quot;./*&quot;: &quot;./components/*.js&quot;</code>). Dinou discovers and registers them automatically across Esbuild, Rollup, and Webpack, refreshing its dependency scan cache automatically whenever <code>package-lock.json</code>, <code>pnpm-lock.yaml</code>, <code>yarn.lock</code>, or <code>bun.lock</code> changes.
+                </p>
               </div>
             </section>
 

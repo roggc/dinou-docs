@@ -115,7 +115,7 @@ export function StorageAdaptersSection() {
                 <td className="p-3 font-mono font-semibold text-primary align-top">DenoKVStorage</td>
                 <td className="p-3 font-mono text-[11px] text-foreground align-top">new DenoKVStorage(kvInstance?: any, options?: DenoKVStorageOptions)</td>
                 <td className="p-3 align-top leading-relaxed">
-                  Stores atomic key-value records with automatic 16KB payload chunking, cross-isolate tombstones, and atomic multi-chunk cleanup. Auto-opens via <code>DENO_KV_URL</code>, <code>DENO_DEPLOYMENT_ID</code>, or <code>DENO_KV_PATH</code> (default <code>.dinou/kv.db</code>) when omitted.
+                  Stores atomic key-value records with automatic 16KB payload chunking, batched atomic writes for very large pages or slots (&gt;800 KiB, safely staying under Deno KV&apos;s per-transaction size cap), cross-isolate tombstones, and batched old-chunk cleanup. Auto-opens via <code>DENO_KV_URL</code>, <code>DENO_DEPLOYMENT_ID</code>, or <code>DENO_KV_PATH</code> (default <code>.dinou/kv.db</code>) when omitted.
                 </td>
                 <td className="p-3 align-top leading-relaxed">
                   Deno Deploy &amp; Deno Edge runtimes (auto-selected when <code>Deno.openKv</code> is available). Supports <code>hydrateFromDisk</code> and <code>timeoutMs</code> (default <code>5000</code> ms / <code>DINOU_STORAGE_TIMEOUT_MS</code>).
