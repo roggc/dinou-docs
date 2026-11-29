@@ -41,7 +41,7 @@ const tocItems = [
   { id: "docker-pure-binary", title: "9.1 Ultra-Lightweight Standalone Binary Container (Recommended)", level: 3 },
   { id: "docker-standard-node", title: "9.2 Standard Node.js Multi-Stage Container", level: 3 },
   { id: "distributed-cache-scaling", title: "10. Horizontal Scaling & Distributed ISR Cache", level: 2 },
-  { id: "runtime-reliability", title: "10.1 Production Reliability: Edge Hardening, Bounded Memory & HEAD", level: 3 },
+  { id: "runtime-reliability", title: "10.1 Production Reliability: Shutdown, Compression, Fault Tolerance & HEAD", level: 3 },
   { id: "environment-secrets", title: "11. Managing Production Environment Secrets", level: 2 },
   { id: "deployment-checklist", title: "12. Production Pre-Flight Checklist", level: 2 },
 ];
@@ -636,7 +636,7 @@ dinou build:bun:compile:win        # Windows x64 (.exe)`}
 dinou export-static`}
               </CodeBlock>
               <p className="text-xs text-muted-foreground mt-2">
-                <code>out/</code> includes pre-rendered <code>index.html</code> files, hashed client bundles, <code>public/</code> assets, and segmented <code>page.rsc</code> / <code>layout.rsc</code> Flight payloads—preserving instant client-side SPA transitions on GitHub Pages, Cloudflare Pages, AWS S3, Surge, or Nginx without any backend server.
+                <code>out/</code> includes pre-rendered <code>index.html</code> files, hashed client bundles, <code>public/</code> assets, segmented <code>page.rsc</code> / <code>layout.rsc</code> Flight payloads, and an automatically pre-rendered root <code>out/404.html</code> (built from <code>src/not_found.tsx</code> unless you supply a custom <code>public/404.html</code>)—preserving instant client-side SPA transitions on GitHub Pages, Cloudflare Pages, AWS S3, Surge, or Nginx without any backend server.
               </p>
             </section>
 
@@ -802,11 +802,41 @@ export default defineConfig({
               </div>
 
               <div id="runtime-reliability" className="mt-8 space-y-4 scroll-mt-20">
-                <h3 className="text-lg font-bold">10.1 Production Reliability: Edge Hardening, Bounded Memory &amp; <code>HEAD</code></h3>
+                <h3 className="text-lg font-bold">10.1 Production Reliability: Shutdown, Compression, Fault Tolerance &amp; <code>HEAD</code></h3>
                 <p>
-                  Beyond horizontal cache adapters, Dinou&apos;s production server engines ship with built-in operational safeguards designed for long-running containers, serverless functions, and globally distributed Edge isolates:
+                  Beyond horizontal cache adapters, Dinou&apos;s production server engines ship with built-in operational safeguards designed for zero-drop rolling deploys, long-running containers, serverless functions, and globally distributed Edge isolates:
                 </p>
-                <div className="grid gap-4 sm:grid-cols-3 not-prose my-4 text-xs">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 not-prose my-4 text-xs">
+                  <div className="p-4 rounded-lg border bg-card space-y-2">
+                    <div className="font-semibold text-foreground flex items-center gap-1.5">
+                      <ShieldCheck className="h-4 w-4 text-emerald-500" />
+                      <span>Graceful <code>SIGINT</code> / <code>SIGTERM</code> Shutdown</span>
+                    </div>
+                    <p className="text-muted-foreground leading-relaxed">
+                      Node.js, Bun (<code>server.stop(false)</code>), and Deno (<code>server.shutdown()</code>) servers gracefully drain active streaming SSR/PPR and Server Function requests to <code>200 OK</code> on rolling deploys—rejecting new keep-alive requests with <code>503</code> + <code>Connection: close</code>, closing idle sockets immediately, and enforcing a bounded force-exit timeout via <code>DINOU_SHUTDOWN_TIMEOUT_MS</code> (default <code>10000</code> ms).
+                    </p>
+                  </div>
+
+                  <div className="p-4 rounded-lg border bg-card space-y-2">
+                    <div className="font-semibold text-foreground flex items-center gap-1.5">
+                      <Flame className="h-4 w-4 text-orange-500" />
+                      <span>Streaming <code>gzip</code> / <code>brotli</code> Parity</span>
+                    </div>
+                    <p className="text-muted-foreground leading-relaxed">
+                      When using Express <code>compression()</code> or <code>zlib</code> middlewares via <code>configureServer</code> (or a compressing reverse proxy), Dinou preserves <code>Content-Encoding</code> and <code>Vary: Accept-Encoding</code>, omits conflicting uncompressed <code>Content-Length</code>, and flushes every streamed chunk (<code>res.flush()</code>) so <code>&lt;Suspense&gt;</code> and Pure PPR static shells arrive immediately without buffering.
+                    </p>
+                  </div>
+
+                  <div className="p-4 rounded-lg border bg-card space-y-2">
+                    <div className="font-semibold text-foreground flex items-center gap-1.5">
+                      <Database className="h-4 w-4 text-purple-500" />
+                      <span>Remote Storage Fault Tolerance</span>
+                    </div>
+                    <p className="text-muted-foreground leading-relaxed">
+                      <code>RedisStorage</code>, <code>CloudflareKVStorage</code>, and <code>DenoKVStorage</code> enforce bounded per-operation timeouts (<code>timeoutMs: 5000</code> default / <code>DINOU_STORAGE_TIMEOUT_MS</code>) with request-scoped short-circuiting—degrading cleanly to live <code>200 OK</code> SSR on <code>ECONNREFUSED</code> or stalled sockets without poisoning tombstones or tag indexes.
+                    </p>
+                  </div>
+
                   <div className="p-4 rounded-lg border bg-card space-y-2">
                     <div className="font-semibold text-foreground flex items-center gap-1.5">
                       <Cloud className="h-4 w-4 text-amber-500" />

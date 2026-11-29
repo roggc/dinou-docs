@@ -352,6 +352,8 @@ DINOU_PUBLIC_APP_URL="http://localhost:3000"`}
                   <li><code>DINOU_UNVENDORIZED</code> — Set to <code>&quot;true&quot;</code> (equivalent to <code>dinou -u</code>) to resolve dependencies from <code>node_modules</code> instead of Dinou&apos;s pre-compiled vendors.</li>
                   <li><code>DINOU_TRUST_PROXY</code> — Set to <code>&quot;true&quot;</code> when Dinou runs behind a trusted reverse proxy (Nginx, Caddy, Traefik, ALB, Cloudflare, Railway) so Server Function CSRF checks honor <code>X-Forwarded-Host</code>. Equivalent to <code>security.trustProxy: true</code> in <Link href="/docs/plugins#security-option"><code>dinou.config.ts</code></Link>.</li>
                   <li><code>DINOU_MAX_SERVER_FUNCTION_BODY_BYTES</code> — Maximum incoming byte size for <code>POST /____server_function____</code> payloads before aborting with <code>413 Payload Too Large</code> (default: <code>1048576</code> = 1 MB for JSON RPC, <code>10485760</code> = 10 MB for <code>multipart/form-data</code>). Equivalent to <code>security.maxServerFunctionBodyBytes</code>.</li>
+                  <li><code>DINOU_STORAGE_TIMEOUT_MS</code> — Per-operation I/O timeout in milliseconds for remote storage adapters (<code>RedisStorage</code>, <code>CloudflareKVStorage</code>, <code>DenoKVStorage</code>) before cleanly degrading to live SSR (default: <code>5000</code>; set <code>0</code> to disable). Can also be set per adapter via <code>timeoutMs</code>.</li>
+                  <li><code>DINOU_SHUTDOWN_TIMEOUT_MS</code> — Maximum graceful shutdown drain window in milliseconds on <code>SIGINT</code> / <code>SIGTERM</code> across Node.js, Bun, and Deno servers before force-closing remaining connections (default: <code>10000</code>).</li>
                 </ul>
 
                 <div className="rounded-xl border border-border bg-card p-4 not-prose space-y-3 my-4">
@@ -582,6 +584,10 @@ export function getServerEnv() {
 {`GET /.env
 GET /.env.production
 GET /api/.env.local
+GET /backup.env
+GET /.env~
+GET /.env%00.png
+GET /.env;foo=1
 GET /%2eenv
 GET /%252e%252e/.env
 GET /%252eenv`}
@@ -594,13 +600,13 @@ GET /%252eenv`}
                 </div>
                 <ul className="list-disc pl-4 text-xs text-muted-foreground space-y-1.5 leading-relaxed">
                   <li>
-                    <strong>HTTP Anti-Bot Shield &amp; Double-Encoding Guard:</strong> Dinou&apos;s request handler inspects raw, single-decoded, and iteratively decoded request paths—blocking direct probes (<code>.env</code>, <code>.env.*</code>, <code>.git</code>, <code>.sql</code>, <code>.bak</code>) as well as double-encoded traversal sequences (<code>%252e%252e</code>, <code>%255c</code>, <code>%2500</code>, double-encoded dotfiles) with <code>404 Not Found</code> before plugins, dynamic routes, or ISG caching can run.
+                    <strong>HTTP Anti-Bot Shield &amp; Multi-Layer Encoding Guard:</strong> Dinou&apos;s request handler and static file normalizer decode up to 3 layers (including partial ASCII fallback for malformed UTF-8 payloads such as <code>/.env%00%FF</code>), strip null-byte (<code>%00</code>) and semicolon path-parameter suffixes (<code>;foo=1</code>), and immediately terminate probes targeting <code>.env</code>, <code>.env.*</code>, <code>*.env</code> (e.g. <code>backup.env</code>), <code>.env~</code> / <code>*.env~</code>, uppercase <code>.ENV</code>, <code>.git</code>, <code>.sql</code>, <code>.bak</code>, and encoded traversal sequences (<code>%252e%252e</code>, <code>%5c</code> / <code>%255c</code>, <code>%2500</code>) with <code>404 Not Found</code>—with zero false positives on legitimate routes like <code>/docs/env</code>, <code>/docs/env-vars</code>, <code>/.well-known/*</code>, <code>/.nojekyll</code>, or <code>/.envrc</code>.
                   </li>
                   <li>
-                    <strong>Static Dotfile &amp; Symlink Containment:</strong> Dinou&apos;s static asset resolver blocks all hidden dotfile requests (except RFC 8615 <code>/.well-known/*</code>) and verifies canonical paths via <code>fs.realpathSync()</code> so symlinks inside <code>public/</code> or <code>.dinou/dist3</code> can never escape the webroot to expose host files.
+                    <strong>Static Dotfile &amp; Symlink Containment:</strong> Dinou&apos;s static asset resolver blocks all hidden dotfile requests (except RFC 8615 <code>/.well-known/*</code>, while still blocking sensitive files like <code>/.well-known/prod.env</code>) and verifies canonical paths via <code>fs.realpathSync()</code> so symlinks inside <code>public/</code> or <code>.dinou/dist3</code> can never escape the webroot to expose host files.
                   </li>
                   <li>
-                    <strong>Physical Build Exclusion:</strong> Even if a <code>.env</code> or <code>.env.*</code> file is accidentally placed inside <code>public/</code>, Dinou&apos;s Esbuild, Rollup, Webpack, Cloudflare, and <code>export-static</code> pipelines refuse to copy it into <code>.dinou/dist3</code>, <code>.dinou/cloudflare/assets</code>, or <code>out/</code>.
+                    <strong>Physical Build Exclusion (All 3 Bundlers):</strong> Even if a <code>.env</code>, <code>.env.*</code>, <code>backup.env</code>, <code>.env~</code>, or uppercase <code>.ENV</code> file is accidentally placed inside <code>public/</code> (or <code>public/.well-known/</code>), Dinou&apos;s Esbuild, Rollup, Webpack, Cloudflare, and <code>export-static</code> pipelines refuse to copy it into <code>.dinou/dist3</code>, <code>.dinou/cloudflare/assets</code>, or <code>out/</code>.
                   </li>
                 </ul>
               </div>

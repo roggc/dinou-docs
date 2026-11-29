@@ -816,10 +816,10 @@ export default function Page() {
                           </span>
                         </td>
                         <td className="py-2.5 px-3.5 font-mono text-muted-foreground">
-                          {`href? | to?, params?, from?, prefetch?, fresh?, ...<a>`}
+                          {`href? | to?, params?, from?, prefetch?, fresh?, scroll?, ...<a>`}
                         </td>
                         <td className="py-2.5 px-3.5 text-muted-foreground">
-                          SPA navigation component (<code>prefetch</code> defaults to <code>true</code>). Supports dynamic <code>params</code>, relative <code>from</code>, and <code>fresh</code> cache bypass. External URLs, <code>target</code>, and <code>download</code> use native browser behavior.
+                          SPA navigation component (<code>prefetch</code> and <code>scroll</code> default to <code>true</code>). Supports dynamic <code>params</code>, relative <code>from</code>, <code>fresh</code> cache bypass, and <code>scroll=&#123;false&#125;</code> to preserve scroll position. External URLs, <code>target</code>, and <code>download</code> use native browser behavior.
                         </td>
                         <td className="py-2.5 px-3.5 text-right">
                           <Link href="/docs/api-reference#link" className="text-primary hover:underline inline-flex items-center gap-1 font-medium">
@@ -901,7 +901,7 @@ export default function Page() {
                           {`{ push, replace, refresh, refreshSlot, back, forward }`}
                         </td>
                         <td className="py-2.5 px-3.5 text-muted-foreground">
-                          Memoized imperative router supporting <code>{`{ fresh, params, from }`}</code>, external URLs, <code>refresh({`{ layout: true }`})</code>, and slot updates.
+                          Memoized imperative router supporting <code>{`{ fresh, scroll, params, from }`}</code>, external URLs, <code>refresh({`{ layout: true }`})</code>, and slot updates.
                         </td>
                         <td className="py-2.5 px-3.5 text-right">
                           <Link href="/docs/api-reference#userouter" className="text-primary hover:underline inline-flex items-center gap-1 font-medium">
@@ -1124,7 +1124,7 @@ export default function Page() {
                           FileSystemStorage, RedisStorage, CloudflareKVStorage, DenoKVStorage, MemoryStorage
                         </td>
                         <td className="py-2.5 px-3.5 text-muted-foreground">
-                          Pluggable ISR/ISG/PPR cache backends plus <code>StorageAdapter</code> base class, <code>getStorageAdapter()</code>, and <code>setStorageAdapter()</code>.
+                          Pluggable ISR/ISG/PPR cache backends (remote adapters enforce bounded <code>timeoutMs</code> = <code>5000</code> ms / <code>DINOU_STORAGE_TIMEOUT_MS</code> with live-SSR outage fallback), plus <code>StorageAdapter</code>, <code>getStorageAdapter()</code>, and <code>setStorageAdapter()</code>.
                         </td>
                         <td className="py-2.5 px-3.5 text-right">
                           <Link href="/docs/api-reference#storage-adapters-list" className="text-primary hover:underline inline-flex items-center gap-1 font-medium">
@@ -1308,7 +1308,7 @@ export default function Page() {
                           out/ (Static CDN)
                         </td>
                         <td className="py-2.5 px-3.5 text-muted-foreground">
-                          Exports self-contained static HTML, segmented RSC payloads, and assets for CDN/GitHub Pages hosting with SPA navigation.
+                          Exports self-contained static HTML (including auto-rendered root <code>out/404.html</code>), segmented RSC payloads, and assets for CDN/GitHub Pages hosting with SPA navigation.
                         </td>
                         <td className="py-2.5 px-3.5 text-right">
                           <Link href="/docs/rendering" className="text-primary hover:underline inline-flex items-center gap-1 font-medium">

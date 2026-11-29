@@ -109,6 +109,14 @@ export function LinkSection() {
               </td>
             </tr>
             <tr>
+              <td className="p-3 font-mono font-semibold text-primary align-top">scroll</td>
+              <td className="p-3 font-mono text-[11px] text-foreground align-top">boolean</td>
+              <td className="p-3 font-mono text-[11px] text-muted-foreground align-top">true</td>
+              <td className="p-3 align-top leading-relaxed">
+                Controls whether forward navigation scrolls back to the top of the page. Set <code>scroll=&#123;false&#125;</code> to preserve the user&apos;s current <code>window.scrollY</code> position (ideal for tabbed filters, query-param pagination, drawers, and modal routes). Consumed internally by Dinou and never leaked as an HTML attribute onto the rendered <code>&lt;a&gt;</code> element.
+              </td>
+            </tr>
+            <tr>
               <td className="p-3 font-mono font-semibold text-primary align-top">...props</td>
               <td className="p-3 font-mono text-[11px] text-foreground align-top">AnchorHTMLAttributes</td>
               <td className="p-3 font-mono text-[11px] text-muted-foreground align-top">—</td>
@@ -280,6 +288,41 @@ export default function SettingsSubNav({ postSlug }: { postSlug: string }) {
       >
         Open Report in New Tab
       </Link>
+    </div>
+  );
+}`,
+            },
+            {
+              id: "preserve-scroll",
+              label: "catalog-tabs.tsx (scroll={false})",
+              language: "tsx",
+              code: `// src/components/catalog-tabs.tsx (Client Component)
+"use client";
+
+import { Link, useSearchParams } from "dinou";
+
+const TABS = ["all", "featured", "deals"] as const;
+
+export function CatalogTabs() {
+  const activeTab = useSearchParams().get("tab") ?? "all";
+
+  return (
+    <div className="flex items-center gap-2 border-b pb-2">
+      {TABS.map((tab) => (
+        <Link
+          key={tab}
+          href={\`?tab=\${tab}\`}
+          // Preserve exact scroll position instead of jumping back to top
+          scroll={false}
+          className={
+            activeTab === tab
+              ? "px-3 py-1 rounded bg-primary text-primary-foreground text-xs font-medium"
+              : "px-3 py-1 rounded text-muted-foreground hover:bg-muted text-xs"
+          }
+        >
+          {tab}
+        </Link>
+      ))}
     </div>
   );
 }`,

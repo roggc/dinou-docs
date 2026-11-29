@@ -319,10 +319,13 @@ export default function Page() {
                       Server bundles and internal build manifests are physically isolated in <code>.dinou/dist1</code>{" "}
                       so <code>.dinou/dist3</code> remains a pure public static webroot (meaning you can also place a
                       PWA <code>public/manifest.json</code> in <code>public/</code> without naming conflicts). Hidden
-                      dotfiles (such as <code>.env</code> or <code>.git</code>), double-encoded path traversal probes
-                      (<code>%252e%252e</code>, <code>%255c</code>, <code>%2500</code>), and symlink escapes outside
-                      the static webroot (verified via <code>fs.realpathSync()</code>) are strictly blocked from
-                      public HTTP access, while RFC 8615 <code>/.well-known/*</code> routes remain publicly reachable.
+                      dotfiles (such as <code>.env</code> or <code>.git</code>), sensitive env filenames anywhere in{" "}
+                      <code>public/</code> (<code>*.env</code>, <code>.env*</code>, <code>.env~</code>, uppercase{" "}
+                      <code>.ENV</code>, even inside <code>public/.well-known/</code>), multi-layer encoded traversal,
+                      null-byte/semicolon probes (<code>%252e%252e</code>, <code>%255c</code>, <code>%00</code>,{" "}
+                      <code>;</code>), and symlink escapes outside the static webroot (verified via{" "}
+                      <code>fs.realpathSync()</code>) are strictly blocked from build copies and public HTTP access,
+                      while RFC 8615 <code>/.well-known/*</code> routes remain publicly reachable.
                     </p>
                   </AlertDescription>
                 </Alert>

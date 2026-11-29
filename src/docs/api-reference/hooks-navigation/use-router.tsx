@@ -68,7 +68,7 @@ export function UseRouterSection() {
                   (href: DinouLinkTarget, options?: NavigationOptions &amp; &#123; params?; from? &#125;) =&gt; void
                 </td>
                 <td className="p-3 align-top leading-relaxed">
-                  Navigates to <code>href</code> and pushes a new entry onto the browser history stack (or delegates to <code>window.location.assign()</code> for external URLs such as <code>https://...</code>). Autocompletes static and dynamic route patterns; requires <code>&#123; params &#125;</code> when <code>href</code> contains <code>[param]</code> placeholders, accepts <code>&#123; from &#125;</code> to anchor strict relative paths (<code>&quot;sub&quot;</code>, <code>&quot;./sub&quot;</code>, <code>&quot;../billing&quot;</code>)—or omits <code>&#123; from &#125;</code> automatically when <code>useRouter</code> is imported from route-contextual <code>&quot;./dinou&quot;</code>—and accepts <code>&#123; fresh: true &#125;</code> to bypass the client memory cache.
+                  Navigates to <code>href</code> and pushes a new entry onto the browser history stack (or delegates to <code>window.location.assign()</code> for external URLs such as <code>https://...</code>). Autocompletes static and dynamic route patterns; requires <code>&#123; params &#125;</code> when <code>href</code> contains <code>[param]</code> placeholders, accepts <code>&#123; from &#125;</code> to anchor strict relative paths (<code>&quot;sub&quot;</code>, <code>&quot;./sub&quot;</code>, <code>&quot;../billing&quot;</code>)—or omits <code>&#123; from &#125;</code> automatically when <code>useRouter</code> is imported from route-contextual <code>&quot;./dinou&quot;</code>—accepts <code>&#123; fresh: true &#125;</code> to bypass the client memory cache, and accepts <code>&#123; scroll: false &#125;</code> (defaults to <code>true</code>) to preserve the current scroll position instead of scrolling to the top.
                 </td>
               </tr>
               <tr>
@@ -77,7 +77,7 @@ export function UseRouterSection() {
                   (href: DinouLinkTarget, options?: NavigationOptions &amp; &#123; params?; from? &#125;) =&gt; void
                 </td>
                 <td className="p-3 align-top leading-relaxed">
-                  Navigates to <code>href</code> by replacing the current browser history entry (preventing the back button from returning to the previous screen; delegates to <code>window.location.replace()</code> for external URLs). Supports the exact same <code>&#123; params &#125;</code>, <code>&#123; from &#125;</code>, and <code>&#123; fresh: true &#125;</code> options as <code>push</code>.
+                  Navigates to <code>href</code> by replacing the current browser history entry (preventing the back button from returning to the previous screen; delegates to <code>window.location.replace()</code> for external URLs). Supports the exact same <code>&#123; params &#125;</code>, <code>&#123; from &#125;</code>, <code>&#123; fresh: true &#125;</code>, and <code>&#123; scroll: false &#125;</code> options as <code>push</code>.
                 </td>
               </tr>
               <tr>
@@ -130,7 +130,7 @@ export function UseRouterSection() {
           <span>Client Cache &amp; Refresh Architecture</span>
         </h4>
         <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
-          Dinou maintains bounded LRU in-memory client caches (<code>pageCache</code>: 50, <code>layoutCache</code>: 50, <code>scrollCache</code>: 100, unmounted slots: 50) to guarantee instant, 0ms latency without unbounded memory growth in long-lived SPA tabs. Whenever a Server Function calls <code>revalidatePage</code>, <code>revalidateLayout</code>, <code>revalidatePath</code>, or <code>revalidateTag</code>, Dinou automatically emits an <code>X-Dinou-Revalidated</code> hint that purges matching client entries (including prefetches); forward navigations to PPR routes also automatically re-evaluate dynamic holes fresh on re-visits.
+          Dinou maintains bounded LRU in-memory client caches (<code>pageCache</code>: 50, <code>layoutCache</code>: 50, history-entry-keyed <code>scrollCache</code>: 100, unmounted slots: 50) to guarantee instant, 0ms latency without unbounded memory growth in long-lived SPA tabs. Rapid overlapping navigations automatically abort superseded slow fetches (last-click-wins, ignoring late <code>x-rsc-redirect</code> headers while reusing warm hover prefetches), async <code>#hash</code> anchors scroll cleanly even inside slow <code>&lt;Suspense&gt;</code> boundaries, and mid-SPA offline/<code>5xx</code> gateway failures surface a recoverable Retry fallback while keeping layouts mounted. Whenever a Server Function calls <code>revalidatePage</code>, <code>revalidateLayout</code>, <code>revalidatePath</code>, or <code>revalidateTag</code>, Dinou automatically emits an <code>X-Dinou-Revalidated</code> hint that purges matching client entries (including prefetches); forward navigations to PPR routes also automatically re-evaluate dynamic holes fresh on re-visits.
         </p>
 
         <div className="grid md:grid-cols-2 gap-4 my-4 not-prose text-xs">

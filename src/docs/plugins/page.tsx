@@ -564,7 +564,7 @@ export default defineConfig({
                 </p>
                 <ul>
                   <li>
-                    <strong>Call <code>next()</code> (sync or async):</strong> Hand off control to the next middleware in line and ultimately to Dinou&apos;s static asset server, <code>onRequest</code> plugins, and React SSR engine. Any response headers and <code>Set-Cookie</code> headers already staged on <code>res</code> by an Express/Connect middleware (such as session or CSRF cookie middleware) are automatically preserved and merged with Dinou&apos;s own outgoing cookies rather than overwritten.
+                    <strong>Call <code>next()</code> (sync or async):</strong> Hand off control to the next middleware in line and ultimately to Dinou&apos;s static asset server, <code>onRequest</code> plugins, and React SSR engine. Any response headers and <code>Set-Cookie</code> headers already staged on <code>res</code> by an Express/Connect middleware (such as session or CSRF cookie middleware) are automatically preserved and merged with Dinou&apos;s own outgoing cookies rather than overwritten. Compression middlewares (such as Express <code>compression()</code> or <code>zlib</code> <code>gzip</code>/<code>brotli</code>) also stream cleanly: Dinou preserves <code>Content-Encoding</code> and <code>Vary: Accept-Encoding</code>, omits conflicting uncompressed <code>Content-Length</code>, and flushes every chunk via <code>res.flush()</code> so <code>&lt;Suspense&gt;</code> and Pure PPR static shells stream immediately without buffering.
                   </li>
                   <li>
                     <strong>Call <code>next(err)</code>:</strong> Abort the middleware chain and propagate a <code>500 Internal Server Error</code> response.

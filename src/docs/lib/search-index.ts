@@ -601,7 +601,7 @@ export const docSearchIndex: DocSearchItem[] = [
   },
   {
     "id": "toc:/docs/navigation#router-cache-fresh",
-    "title": "6. Client Router Cache & The fresh Prop",
+    "title": "6. Client Router Cache, Scroll Control & Resilience",
     "href": "/docs/navigation#router-cache-fresh",
     "section": "Routing & Components",
     "pageTitle": "Navigation",
@@ -3675,7 +3675,7 @@ export const docSearchIndex: DocSearchItem[] = [
   },
   {
     "id": "toc:/docs/deployment#runtime-reliability",
-    "title": "10.1 Production Reliability: Edge Hardening, Bounded Memory & HEAD",
+    "title": "10.1 Production Reliability: Shutdown, Compression, Fault Tolerance & HEAD",
     "href": "/docs/deployment#runtime-reliability",
     "section": "Build, Deploy & Sovereignty",
     "pageTitle": "Deployment",

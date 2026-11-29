@@ -1371,17 +1371,17 @@ export function LiveAnalyticsButton() {
                       <TableRow>
                         <TableCell className="font-mono text-xs font-semibold">RedisStorage</TableCell>
                         <TableCell className="text-xs">Distributed Clusters</TableCell>
-                        <TableCell className="text-xs text-muted-foreground">Shared cluster cache across Kubernetes pods or multi-container VPS (default prefix <code>&quot;dinou:cache:&quot;</code>, lazy <code>.dinou/dist2</code> hydration &amp; cluster tombstones).</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">Shared cluster cache across Kubernetes pods or multi-container VPS (default prefix <code>&quot;dinou:cache:&quot;</code>, lazy <code>.dinou/dist2</code> hydration, cluster tombstones, and bounded <code>timeoutMs</code> = <code>5000</code> ms).</TableCell>
                       </TableRow>
                       <TableRow>
                         <TableCell className="font-mono text-xs font-semibold">CloudflareKVStorage</TableCell>
                         <TableCell className="text-xs">Cloudflare Workers</TableCell>
-                        <TableCell className="text-xs text-muted-foreground">Globally replicated edge KV auto-bound via <code>DINOU_CACHE</code> in <code>wrangler.toml</code> (zero config). Supports cross-isolate tombstones, zero-<code>kv.get()</code> <code>kv.list()</code> tag discovery, and automatic <code>&gt;1024 B</code> metadata overflow handling.</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">Globally replicated edge KV auto-bound via <code>DINOU_CACHE</code> in <code>wrangler.toml</code> (zero config). Supports cross-isolate tombstones, zero-<code>kv.get()</code> <code>kv.list()</code> tag discovery, automatic <code>&gt;1024 B</code> metadata overflow handling, and bounded <code>timeoutMs</code> (default <code>5000</code> ms).</TableCell>
                       </TableRow>
                       <TableRow>
                         <TableCell className="font-mono text-xs font-semibold">DenoKVStorage</TableCell>
                         <TableCell className="text-xs">Deno Deploy / Deno KV</TableCell>
-                        <TableCell className="text-xs text-muted-foreground">Built-in distributed ACID key-value store auto-bound via <code>Deno.openKv()</code> (zero config) with cross-isolate tombstones, tag invalidations, and atomic multi-chunk cleanup.</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">Built-in distributed ACID key-value store auto-bound via <code>Deno.openKv()</code> (zero config) with cross-isolate tombstones, tag invalidations, atomic multi-chunk cleanup, and bounded <code>timeoutMs</code> (default <code>5000</code> ms).</TableCell>
                       </TableRow>
                       <TableRow>
                         <TableCell className="font-mono text-xs font-semibold">MemoryStorage</TableCell>
@@ -1413,10 +1413,23 @@ await redis.connect();
 
 export default defineConfig({
   // Accepts an optional string prefix (default "dinou:cache:")
-  // or options object: { prefix?: string; hydrateFromDisk?: boolean }
-  storage: new RedisStorage(redis, { prefix: "dinou:cache:" }),
+  // or options object: { prefix?: string; hydrateFromDisk?: boolean; timeoutMs?: number }
+  storage: new RedisStorage(redis, {
+    prefix: "dinou:cache:",
+    timeoutMs: 5000, // Per-operation timeout (default 5000ms or DINOU_STORAGE_TIMEOUT_MS; 0 disables)
+  }),
 });`}
                 </CodeBlock>
+
+                <Alert className="not-prose my-5 border-amber-500/20 bg-amber-50/40 dark:bg-amber-950/20">
+                  <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                  <AlertTitle className="text-xs font-semibold text-amber-900 dark:text-amber-200">
+                    Fault-Tolerant Outage Degradation &amp; Request-Scoped Timeouts
+                  </AlertTitle>
+                  <AlertDescription className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                    <code>RedisStorage</code>, <code>CloudflareKVStorage</code>, and <code>DenoKVStorage</code> enforce a bounded per-operation I/O timeout (<code>timeoutMs</code>, default <code>5000</code> ms, configurable via <code>DINOU_STORAGE_TIMEOUT_MS</code>, or <code>0</code> to disable). If a remote store hangs or throws <code>ECONNREFUSED</code>/<code>503</code>, Dinou short-circuits remaining storage reads for that single request (avoiding cascading <code>N × timeoutMs</code> stalls), degrades cleanly to live <code>200 OK</code> SSR/RSC/Slot rendering without <code>500</code> errors or leaked SWR locks, never poisons in-memory tombstones or inverted tag indexes on failed writes/deletes, and resumes caching automatically on the very next request once the backend recovers.
+                  </AlertDescription>
+                </Alert>
 
                 {/* MemoryStorage Deep Dive Box */}
                 <div className="not-prose my-6 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.02] dark:bg-emerald-500/[0.04] p-5 shadow-sm space-y-4">

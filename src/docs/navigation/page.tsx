@@ -36,7 +36,7 @@ const tocItems = [
   { id: "programmatic-navigation", title: "3. Programmatic Navigation (useRouter)", level: 2 },
   { id: "url-hooks", title: "4. Reading the URL (usePathname & useSearchParams)", level: 2 },
   { id: "universal-redirect", title: "5. Universal Redirection (redirect)", level: 2 },
-  { id: "router-cache-fresh", title: "6. Client Router Cache & The fresh Prop", level: 2 },
+  { id: "router-cache-fresh", title: "6. Client Router Cache, Scroll Control & Resilience", level: 2 },
   { id: "use-navigation-loading", title: "7. Route Transitions (useNavigationLoading)", level: 2 },
   { id: "relative-routing", title: "8. Relative Routing Rules", level: 2 },
 ];
@@ -174,6 +174,11 @@ export function NavigationBar({ post }: { post: { slug: string } }) {
       {/* ✅ Or direct template string interpolation (without params) */}
       <Link href={\`/blog/\${post.slug}\`}>Post (Template)</Link>
 
+      {/* Preserve current scroll position (ideal for tabs, filters, pagination, or drawers) */}
+      <Link href="/dashboard?tab=activity" scroll={false}>
+        Activity Tab
+      </Link>
+
       {/* Disable hover prefetch for heavy routes or rarely visited pages */}
       <Link href="/analytics" prefetch={false}>
         Analytics
@@ -187,7 +192,7 @@ export function NavigationBar({ post }: { post: { slug: string } }) {
               </CodeBlock>
 
               <p className="text-xs text-muted-foreground mt-3">
-                <strong>Prop note:</strong> <code>&lt;Link&gt;</code> accepts both <code>href</code> and <code>to</code> interchangeably (alongside all standard HTML <code>&lt;a&gt;</code> attributes), plus <code>params</code>, <code>from</code>, <code>prefetch</code> (defaults to <code>true</code>), and <code>fresh</code> (defaults to <code>false</code>).
+                <strong>Prop note:</strong> <code>&lt;Link&gt;</code> accepts both <code>href</code> and <code>to</code> interchangeably (alongside all standard HTML <code>&lt;a&gt;</code> attributes), plus <code>params</code>, <code>from</code>, <code>prefetch</code> (defaults to <code>true</code>), <code>fresh</code> (defaults to <code>false</code>), and <code>scroll</code> (defaults to <code>true</code>; set <code>scroll=&#123;false&#125;</code> to preserve the current scroll position instead of scrolling to the top on forward navigation).
               </p>
 
               <Alert className="not-prose my-4">
@@ -225,6 +230,9 @@ export default function LoginButton() {
 
     // Or force fresh server data after a mutation:
     // router.push("/dashboard", { fresh: true });
+
+    // Or update URL/query params without scrolling back to the top:
+    // router.replace("/dashboard?tab=billing", { scroll: false });
   };
 
   return <button onClick={handleLogin}>Log In</button>;
@@ -245,7 +253,7 @@ export default function LoginButton() {
                         router.push(href, options?)
                       </td>
                       <td className="p-3.5 text-muted-foreground">
-                        Navigates to the target route and pushes a new entry onto the browser history stack. Supports <code>&#123; fresh: true &#125;</code>, <code>&#123; params &#125;</code> for dynamic patterns (e.g. <code>&quot;/blog/[slug]&quot;</code>), <code>&#123; from &#125;</code> for relative paths, <code>#hash</code> scrolling, and external URLs (falling back cleanly to <code>window.location.assign()</code>).
+                        Navigates to the target route and pushes a new entry onto the browser history stack. Supports <code>&#123; fresh: true &#125;</code>, <code>&#123; scroll: false &#125;</code> (preserves current scroll position), <code>&#123; params &#125;</code> for dynamic patterns (e.g. <code>&quot;/blog/[slug]&quot;</code>), <code>&#123; from &#125;</code> for relative paths, async <code>#hash</code> scrolling, and external URLs (falling back cleanly to <code>window.location.assign()</code>).
                       </td>
                     </tr>
                     <tr>
@@ -253,7 +261,7 @@ export default function LoginButton() {
                         router.replace(href, options?)
                       </td>
                       <td className="p-3.5 text-muted-foreground">
-                        Navigates to the route, replacing the current history entry without pushing a new state. Supports <code>&#123; fresh: true &#125;</code>, <code>&#123; params &#125;</code>, <code>&#123; from &#125;</code>, <code>#hash</code> fragments, and external URLs (via <code>window.location.replace()</code>).
+                        Navigates to the route, replacing the current history entry without pushing a new state. Supports <code>&#123; fresh: true &#125;</code>, <code>&#123; scroll: false &#125;</code>, <code>&#123; params &#125;</code>, <code>&#123; from &#125;</code>, async <code>#hash</code> fragments, and external URLs (via <code>window.location.replace()</code>).
                       </td>
                     </tr>
                     <tr>
@@ -352,12 +360,14 @@ export function FilterTabs() {
       <span className="text-xs text-muted-foreground">Path: {pathname}</span>
       <Link
         href="?sort=latest"
+        scroll={false}
         className={activeSort === "latest" ? "font-bold underline" : ""}
       >
         Latest
       </Link>
       <Link
         href="?sort=popular"
+        scroll={false}
         className={activeSort === "popular" ? "font-bold underline" : ""}
       >
         Popular
@@ -412,7 +422,7 @@ export default async function DashboardPage() {
             {/* Section 6: Client Router Cache & fresh Prop */}
             <section id="router-cache-fresh" className="scroll-mt-20">
               <h2 className="text-2xl font-bold tracking-tight border-b pb-2 mb-4">
-                6. Client Router Cache &amp; The fresh Prop
+                6. Client Router Cache, Scroll Control &amp; Resilience
               </h2>
               <p>
                 To deliver instant page transitions without unnecessary server requests, Dinou features an in-memory <strong>Client Router Cache</strong>. Understanding how this cache operates is key to knowing when and why to use the <code>fresh</code> prop.
@@ -457,7 +467,7 @@ export default async function DashboardPage() {
                       </div>
                     </CardHeader>
                     <CardContent className="p-4 pt-1 text-xs text-muted-foreground leading-relaxed">
-                      Records scroll positions for each visited route, enabling instant, pixel-accurate restoration on browser Back/Forward (<code>popstate</code>).
+                      Bounded LRU store (max 100 entries) keyed <strong>per history entry</strong> via <code>history.state.__dinouScrollKey</code>. Accurately restores distinct scroll positions on browser Back/Forward (<code>popstate</code>)—even when the same URL appears multiple times in one history stack.
                     </CardContent>
                   </Card>
                 </div>
@@ -611,6 +621,54 @@ const handleUpdate = async () => {
                         </tr>
                       </tbody>
                     </table>
+                  </div>
+                </div>
+
+                <div className="space-y-4 mt-8">
+                  <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                    <ShieldCheck className="h-5 w-5 text-emerald-500" />
+                    6.4. Scroll Control (<code>scroll=&#123;false&#125;</code>), Async <code>#hash</code> &amp; Router Resilience
+                  </h3>
+                  <p className="text-sm text-muted-foreground leading-relaxed">
+                    Beyond caching, Dinou&apos;s client router handles real-world UX edge cases automatically—from preserving scroll position on filter tabs to canceling slow superseded clicks and recovering cleanly from mid-session network outages:
+                  </p>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 not-prose text-xs min-w-0">
+                    <div className="p-4 rounded-xl border bg-card space-y-1.5 min-w-0">
+                      <div className="font-semibold text-foreground">
+                        1. Opting Out of Scroll-to-Top (<code>scroll=&#123;false&#125;</code>)
+                      </div>
+                      <p className="text-muted-foreground leading-relaxed">
+                        By default, forward navigations scroll to the top of the new page (<code>scroll = true</code>) while Back/Forward restores the saved position for that exact history entry. Pass <code>scroll=&#123;false&#125;</code> on <code>&lt;Link&gt;</code> or <code>&#123; scroll: false &#125;</code> to <code>router.push()</code> / <code>router.replace()</code> to preserve the user&apos;s exact <code>window.scrollY</code>—ideal for query-param filters, tabbed views, pagination, and drawers.
+                      </p>
+                    </div>
+
+                    <div className="p-4 rounded-xl border bg-card space-y-1.5 min-w-0">
+                      <div className="font-semibold text-foreground">
+                        2. Async <code>#hash</code> Anchors Inside <code>&lt;Suspense&gt;</code>
+                      </div>
+                      <p className="text-muted-foreground leading-relaxed">
+                        Navigating to a URL with a fragment (e.g. <code>/docs/routing#error-handling</code>) scrolls smoothly to the matching element even if that section streams in asynchronously inside a slow <code>&lt;Suspense&gt;</code> boundary (&gt;1s). Dinou uses a <code>MutationObserver</code> (up to 10s) that disconnects immediately once the target matches, on the next navigation, or if the user starts scrolling manually (<code>wheel</code> / <code>touchstart</code>). Same-page <code>#hash</code> clicks jump locally without refetching RSC.
+                      </p>
+                    </div>
+
+                    <div className="p-4 rounded-xl border bg-card space-y-1.5 min-w-0">
+                      <div className="font-semibold text-foreground">
+                        3. Rapid-Click Race Cancellation (Last-Click-Wins)
+                      </div>
+                      <p className="text-muted-foreground leading-relaxed">
+                        Each soft navigation tracks a monotonic sequence token and its own <code>AbortController</code>. If a user clicks slow Route B (even one returning a delayed <code>x-rsc-redirect</code>) and immediately clicks fast Route C, Dinou aborts Route B&apos;s in-flight request over the wire, evicts its incomplete stream from cache, and ignores its late redirect—guaranteeing Route C always wins while still reusing warm hover prefetches.
+                      </p>
+                    </div>
+
+                    <div className="p-4 rounded-xl border bg-card space-y-1.5 min-w-0">
+                      <div className="font-semibold text-foreground">
+                        4. Mid-SPA Offline &amp; Proxy <code>5xx</code> Recovery
+                      </div>
+                      <p className="text-muted-foreground leading-relaxed">
+                        Dinou cleanly distinguishes genuine server <code>error.tsx</code> Flight responses from offline network failures or upstream proxy <code>502</code>/<code>503</code>/<code>504</code> outages. Failed entries are evicted from <code>pageCache</code>/<code>layoutCache</code>, <code>useNavigationLoading()</code> never gets stuck, shared layouts remain mounted, and an inline recoverable Retry fallback lets users recover in-place once connectivity returns without reloading the browser.
+                      </p>
+                    </div>
                   </div>
                 </div>
               </div>
