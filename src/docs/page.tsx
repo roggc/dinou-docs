@@ -68,7 +68,7 @@ export default function Page() {
             <div className="flex flex-wrap gap-2 pt-2">
               <Badge variant="secondary" className="text-xs font-mono">React 19 Native</Badge>
               <Badge variant="secondary" className="text-xs font-mono">Tri-Bundler (esbuild / Rollup / Webpack)</Badge>
-              <Badge variant="secondary" className="text-xs font-mono">3D Caching &amp; PPR</Badge>
+              <Badge variant="secondary" className="text-xs font-mono">3D Caching (Layouts / Slots / PPR)</Badge>
               <Badge variant="secondary" className="text-xs font-mono">100% Ejectable</Badge>
               <Badge variant="secondary" className="text-xs font-mono">Universal Deploy</Badge>
             </div>
