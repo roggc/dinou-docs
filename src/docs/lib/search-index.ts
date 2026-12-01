@@ -529,8 +529,16 @@ export const docSearchIndex: DocSearchItem[] = [
     "kind": "section"
   },
   {
+    "id": "toc:/docs/routing#parallel-slot-patterns",
+    "title": "5.4. Deep Dive: Parallel Slot Patterns (vs. Next.js)",
+    "href": "/docs/routing#parallel-slot-patterns",
+    "section": "Routing & Components",
+    "pageTitle": "Routing",
+    "kind": "section"
+  },
+  {
     "id": "toc:/docs/routing#error-containment",
-    "title": "5.4. Slot Error Containment Architecture",
+    "title": "5.5. Slot Error Containment Architecture",
     "href": "/docs/routing#error-containment",
     "section": "Routing & Components",
     "pageTitle": "Routing",
@@ -3227,6 +3235,14 @@ export const docSearchIndex: DocSearchItem[] = [
     "id": "toc:/docs/plugins#ssg-vs-runtime",
     "title": "6.5 Build-Time SSG vs. Runtime Cached Pages",
     "href": "/docs/plugins#ssg-vs-runtime",
+    "section": "Styling, Assets & Config",
+    "pageTitle": "Plugins",
+    "kind": "section"
+  },
+  {
+    "id": "toc:/docs/plugins#csp-nonce",
+    "title": "6.6 Strict CSP & Per-Request Nonce",
+    "href": "/docs/plugins#csp-nonce",
     "section": "Styling, Assets & Config",
     "pageTitle": "Plugins",
     "kind": "section"

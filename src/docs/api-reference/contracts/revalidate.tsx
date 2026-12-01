@@ -22,7 +22,7 @@ export function RevalidateContract() {
         </span>
       </div>
       <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-        The single source of truth for route caching and rendering modes. In <code>page_functions.ts</code>, it defines the rendering strategy of that specific page route. In <code>layout_functions.ts</code>, it establishes a baseline caching policy inherited and reconciled across all descendant routes rendered within that layout branch.
+        The single source of truth for route caching and rendering modes across <strong>both the server and the browser&apos;s Client Router Cache</strong>. In <code>page_functions.ts</code>, it defines the rendering strategy and client forward-navigation TTL of that specific page route. In <code>layout_functions.ts</code>, it establishes a baseline caching policy for that layout segment (and reconciles initial HTML freshness across descendant routes via <code>Math.min()</code>).
       </p>
 
       <div className="not-prose overflow-x-auto rounded-lg border border-border my-4">
@@ -43,7 +43,7 @@ export function RevalidateContract() {
                 Dynamic SSR
               </td>
               <td className="p-3 align-top leading-relaxed">
-                Bypasses the server static storage cache entirely. Dinou renders the component tree fresh on every incoming HTTP request and sends <code>Cache-Control: no-store, no-cache, must-revalidate</code> headers to downstream proxies and browsers.
+                Bypasses the server static storage cache entirely and marks the route volatile in the browser&apos;s Client Router Cache. Dinou renders the component tree fresh on every incoming HTTP request and every forward <code>&lt;Link&gt;</code> / <code>router.push()</code> navigation (no <code>&lt;Link fresh&gt;</code> needed), while keeping browser Back/Forward instant.
               </td>
             </tr>
             <tr>
@@ -54,7 +54,7 @@ export function RevalidateContract() {
                 ISR (Incremental Static Regeneration)
               </td>
               <td className="p-3 align-top leading-relaxed">
-                Cached in the configured StorageAdapter for the specified duration in seconds. While valid, requests receive instantaneous cache hits. The first visitor request after TTL expiration receives the stale cache item while Dinou triggers background revalidation without blocking the response.
+                Cached in the configured StorageAdapter and in the browser&apos;s Client Router Cache (<code>pageCache</code> / <code>layoutCache</code>) for <code>N</code> seconds. Within the window, both server and forward SPA clicks hit cache in 0ms; after <code>N</code> seconds, forward <code>&lt;Link&gt;</code> clicks automatically expire the client entry and the server refreshes in the background without blocking.
               </td>
             </tr>
             <tr>

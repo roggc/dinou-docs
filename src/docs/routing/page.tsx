@@ -59,7 +59,8 @@ const tocItems = [
   { id: "route-groups", title: "5.1. Route Groups (folder)", level: 3 },
   { id: "private-folders", title: "5.2. Escaping Route & Bundler Scanning (_folder)", level: 3 },
   { id: "parallel-routes", title: "5.3. Parallel Routes & Slots (@slot)", level: 3 },
-  { id: "error-containment", title: "5.4. Slot Error Containment Architecture", level: 3 },
+  { id: "parallel-slot-patterns", title: "5.4. Deep Dive: Parallel Slot Patterns (vs. Next.js)", level: 3 },
+  { id: "error-containment", title: "5.5. Slot Error Containment Architecture", level: 3 },
 ];
 
 export default function Page() {
@@ -1158,7 +1159,7 @@ export default function NotFound({
                   5.3. Parallel Routes &amp; Slots (<code>@slot</code>)
                 </h3>
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  Parallel routes allow you to render multiple independent pages simultaneously inside the same parent layout (e.g., <code>@sidebar</code>, <code>@analytics</code>, <code>@modal</code>):
+                  Parallel slots allow you to render multiple independent UI regions simultaneously inside the same parent layout (e.g., <code>@sidebar</code>, <code>@analytics</code>, <code>@gallery</code>). In Dinou, every <code>@slot</code> folder is <strong>layout-scoped</strong>: its <code>@slot/page.tsx</code> is bound directly to its sibling <code>layout.tsx</code> and injected as a named prop alongside <code>children</code>:
                 </p>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 not-prose mt-3 min-w-0">
@@ -1200,14 +1201,366 @@ export default function Layout({
                 </div>
 
                 <p className="text-xs text-muted-foreground leading-relaxed">
-                  Parallel <code>@slot</code> directories can also live inside <code>(group)</code> folders and define nested sub-routes (e.g. <code>src/dashboard/@analytics/settings/page.tsx</code> matching <code>/dashboard/settings</code>). Inside any slot page, import <code>SlotProps</code> (or <code>PageProps</code>) from its own <code>&quot;./dinou&quot;</code> module to receive strongly typed cumulative route parameters.
+                  Parallel <code>@slot</code> folders can also live inside <code>(group)</code> directories and underneath dynamic parent segments (e.g. <code>src/dashboard/[teamId]/@sidebar/page.tsx</code>). Inside any slot page, import <code>SlotProps</code> from its own contextual <code>&quot;./dinou&quot;</code> module to receive strongly typed cumulative route parameters. Because Dinou slots are <strong>layout-scoped</strong> (not nested sub-routers with subpaths inside <code>@slot/</code>), you <strong>never need <code>default.tsx</code> fallback files</strong>: adding sibling pages under a layout never causes 404s, and navigating between siblings triggers <strong>0 layout fetches</strong> thanks to Horizontal Segmentation.
                 </p>
+              </div>
+
+              <div id="parallel-slot-patterns" className="scroll-mt-20 mt-8 space-y-6">
+                <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                  <Compass className="h-5 w-5 text-indigo-500" />
+                  5.4. Deep Dive: Parallel Slot Patterns (Dinou vs. Next.js)
+                </h3>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  If you are coming from Next.js App Router, it helps to know that Dinou&apos;s <code>@slot</code> model is intentionally simpler and faster: rather than turning every <code>@slot/</code> directory into an independent sub-router matching nested URL subpaths (which requires mandatory <code>default.tsx</code> fallbacks to avoid hard-reload 404s), Dinou binds every <code>@slot/page.tsx</code> directly to its owning <code>layout.tsx</code>.
+                </p>
+
+                {/* Mental Model Comparison Table */}
+                <div className="not-prose overflow-x-auto rounded-xl border border-border shadow-sm">
+                  <table className="w-full text-xs text-left">
+                    <thead className="bg-muted text-muted-foreground font-semibold uppercase tracking-wider">
+                      <tr>
+                        <th className="p-3.5 w-44">Dimension</th>
+                        <th className="p-3.5">Next.js App Router</th>
+                        <th className="p-3.5">Dinou (Layout-Scoped <code>@slot</code>)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border bg-card text-muted-foreground">
+                      <tr>
+                        <td className="p-3.5 font-semibold text-foreground align-top">Core Model</td>
+                        <td className="p-3.5 align-top leading-relaxed">
+                          <strong>Route-driven parallel trees:</strong> every <code>@slot/</code> acts as a mini-router matching nested subpaths (e.g. <code>@panel/invoices/page.tsx</code>).
+                        </td>
+                        <td className="p-3.5 align-top leading-relaxed">
+                          <strong>Layout-scoped slots:</strong> each <code>@slot/page.tsx</code> belongs to its sibling <code>layout.tsx</code>, combined with Route Groups <code>(group)</code> and nested layouts for per-section slots.
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="p-3.5 font-semibold text-foreground align-top"><code>default.tsx</code> Fallback</td>
+                        <td className="p-3.5 align-top leading-relaxed">
+                          <strong>Mandatory</strong> whenever a sibling route has no matching file inside <code>@slot/</code> (forgetting it causes build errors or hard-reload 404s).
+                        </td>
+                        <td className="p-3.5 align-top leading-relaxed">
+                          <span className="font-semibold text-emerald-600 dark:text-emerald-400">Never needed.</span> Adding sibling routes under a layout always works with zero 404 risk.
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="p-3.5 font-semibold text-foreground align-top">Soft-Nav Cost</td>
+                        <td className="p-3.5 align-top leading-relaxed">
+                          Re-evaluates active parallel route segments in the RSC payload.
+                        </td>
+                        <td className="p-3.5 align-top leading-relaxed">
+                          <strong>0 layout fetches</strong> across sibling pages via Horizontal Segmentation—<code>@slot</code> is neither re-executed on the server nor remounted on the client.
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="p-3.5 font-semibold text-foreground align-top">Caching &amp; PPR</td>
+                        <td className="p-3.5 align-top leading-relaxed">
+                          Every route &times; slot subpath multiplies cache branches.
+                        </td>
+                        <td className="p-3.5 align-top leading-relaxed">
+                          <strong>O(1) per-level layout caching</strong> (<code>layout.rsc</code> / <code>shell.layout.own.json</code>) with zero cross-subroute cache collisions.
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="p-3.5 font-semibold text-foreground align-top">Route Modals</td>
+                        <td className="p-3.5 align-top leading-relaxed">
+                          Uses <code>@modal/(.)route/page.tsx</code> Intercepting Routes + <code>default.tsx</code>.
+                        </td>
+                        <td className="p-3.5 align-top leading-relaxed">
+                          Uses <strong>inverted <code>@slot</code> + <code>&#123;children&#125;</code></strong> (section modals) or <strong><code>?modal=...</code> query params</strong> (app-wide modals).
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Pattern 1 */}
+                <div className="rounded-xl border border-border bg-card p-5 not-prose space-y-3">
+                  <div className="flex items-center gap-2 font-bold text-sm text-foreground">
+                    <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-xs font-mono">1</span>
+                    <span>Persistent Slot Shared Across Sibling Routes (<code>@sidebar</code>)</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    <strong>Goal:</strong> Keep a persistent <code>@sidebar</code> rendered inside a dashboard layout while <code>&#123;children&#125;</code> switches between <code>/dashboard/overview</code>, <code>/dashboard/reports</code>, and <code>/dashboard/settings</code>.
+                  </p>
+                  <div className="p-3.5 rounded-lg bg-muted/60 border font-mono text-xs space-y-1 text-muted-foreground">
+                    <div className="text-foreground font-semibold">src/dashboard/</div>
+                    <div className="pl-3">├── layout.tsx <span className="text-slate-500"># receives &#123; sidebar, children &#125;</span></div>
+                    <div className="pl-3">├── <span className="text-purple-600 dark:text-purple-400 font-semibold">@sidebar/page.tsx</span> <span className="text-emerald-600 dark:text-emerald-400"># always rendered for /dashboard/* — NO default.tsx needed!</span></div>
+                    <div className="pl-3">├── overview/page.tsx</div>
+                    <div className="pl-3">├── reports/page.tsx</div>
+                    <div className="pl-3">└── settings/page.tsx</div>
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    <strong className="text-foreground">Why it shines:</strong> Zero <code>default.tsx</code> boilerplate, zero hard-reload 404 pitfalls, and clicking from <code>/dashboard/overview</code> &rarr; <code>/dashboard/reports</code> &rarr; <code>/dashboard/settings</code> triggers <strong>0 layout network requests</strong>—keeping sidebar scroll position and client state untouched.
+                  </p>
+                </div>
+
+                {/* Pattern 2 */}
+                <div className="rounded-xl border border-border bg-card p-5 not-prose space-y-3">
+                  <div className="flex items-center gap-2 font-bold text-sm text-foreground">
+                    <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-mono">2</span>
+                    <span>Contextual Side Panel Changing per Subroute (<code>@panel</code>)</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    <strong>Goal:</strong> Keep a persistent outer dashboard shell (navbar, tabs, client state) while showing a different main view <em>and</em> contextual right panel on <code>/dashboard</code>, <code>/dashboard/invoices</code>, and <code>/dashboard/clients/[id]</code>—and no panel at all on <code>/dashboard/settings</code>. Pick whichever option fits your error-isolation needs:
+                  </p>
+                  <TabbedCodeBlock
+                    defaultTab="option-a"
+                    tabs={[
+                      {
+                        id: "option-a",
+                        label: "Option A: Route Group + 3-Line Sub-Layouts (Isolated @panel)",
+                        language: "tsx",
+                        code: `// Folder Structure:
+// src/dashboard/
+// ├── components/split-view.tsx     # Active helper (NO leading "_"!)
+// ├── layout.tsx                    # Persistent shell (navbar, tabs, Context). Renders {children}
+// ├── (overview)/                   # Transparent Route Group -> URL stays /dashboard!
+// │   ├── layout.tsx                # 3 lines: <SplitView main={children} panel={panel} />
+// │   ├── page.tsx                  # /dashboard main
+// │   └── @panel/page.tsx           # /dashboard right panel (+ optional @panel/error.tsx)
+// ├── invoices/
+// │   ├── layout.tsx                # 3 lines: <SplitView main={children} panel={panel} />
+// │   ├── page.tsx                  # /dashboard/invoices main
+// │   └── @panel/page.tsx           # /dashboard/invoices right panel
+// ├── clients/[id]/
+// │   ├── layout.tsx                # 3 lines: <SplitView main={children} panel={panel} />
+// │   ├── page.tsx                  # /dashboard/clients/[id] main
+// │   └── @panel/page.tsx           # /dashboard/clients/[id] right panel (receives params.id!)
+// └── settings/
+//     └── page.tsx                  # /dashboard/settings — NO panel & NO default.tsx needed!
+
+// src/dashboard/invoices/layout.tsx (just 3 lines!)
+import type { LayoutProps } from "./dinou";
+import { SplitView } from "../components/split-view";
+
+export default function InvoicesLayout({ children, panel }: LayoutProps) {
+  return <SplitView main={children} panel={panel} />;
+}`,
+                      },
+                      {
+                        id: "option-b",
+                        label: "Option B: Direct Composition in page.tsx (Zero Extra Files)",
+                        language: "tsx",
+                        code: `// When the right panel does NOT need its own @panel/error.tsx boundary or
+// separate layout-level cache granularity, skip @panel altogether and compose
+// <SplitView> directly inside each page.tsx -> 0 layout fetches across ALL subroutes!
+
+// src/dashboard/
+// ├── components/split-view.tsx
+// ├── layout.tsx                    # Persistent shell (0 layout fetches across all tabs!)
+// ├── page.tsx                      # <SplitView main={<Overview />} panel={<OverviewPanel />} />
+// ├── invoices/page.tsx             # <SplitView main={<Invoices />} panel={<InvoicesPanel />} />
+// ├── clients/[id]/page.tsx         # <SplitView main={<Client id={id} />} panel={<Activity id={id} />} />
+// └── settings/page.tsx             # <SettingsForm />
+
+// src/dashboard/clients/[id]/page.tsx
+import type { PageProps } from "./dinou";
+import { SplitView } from "../../components/split-view";
+import { ClientProfile, ClientActivity } from "../../components/client-views";
+
+export default function ClientPage({ params }: PageProps) {
+  return (
+    <SplitView
+      main={<ClientProfile id={params.id} />}
+      panel={<ClientActivity id={params.id} />}
+    />
+  );
+}`,
+                      },
+                    ]}
+                  />
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    <strong className="text-foreground">Tip:</strong> Wrapping the index route in a transparent Route Group <code>(overview)/</code> keeps its public URL at <code>/dashboard</code> while preventing its <code>@panel</code> from leaking into sibling sections like <code>/dashboard/settings</code>. If <code>&lt;SplitView&gt;</code> holds shared client UI state (such as a draggable splitter width), lift that state into a React Context provider inside the outer persistent <code>src/dashboard/layout.tsx</code>.
+                  </p>
+                </div>
+
+                {/* Pattern 3 */}
+                <div className="rounded-xl border border-border bg-card p-5 not-prose space-y-3">
+                  <div className="flex items-center gap-2 font-bold text-sm text-foreground">
+                    <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-purple-500/10 text-purple-600 dark:text-purple-400 text-xs font-mono">3</span>
+                    <span>URL-Driven Modal Over a Known Section (<code>/photos</code> &rarr; <code>/photos/42</code>) — Inverted Roles</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    <strong>Goal:</strong> Display a photo gallery at <code>/photos</code>. Clicking a photo navigates to <code>/photos/42</code>, opening a modal dialog <em>on top of the gallery</em> without reloading the gallery or losing scroll position. In Dinou, simply <strong>invert the roles</strong>: put the persistent background gallery inside <code>@gallery/page.tsx</code> and let <code>&#123;children&#125;</code> render the modal overlay!
+                  </p>
+                  <TabbedCodeBlock
+                    defaultTab="photos-tree"
+                    tabs={[
+                      {
+                        id: "photos-tree",
+                        label: "Folder Tree & Layout",
+                        language: "tsx",
+                        code: `// src/photos/
+// ├── components/photo-modal.tsx   # Dialog overlay component
+// ├── layout.tsx                   # Renders {gallery} in background + {children} on top
+// ├── @gallery/page.tsx            # Photo grid (always mounted & cached at layout level)
+// ├── page.tsx                     # At /photos: returns null (no modal open)
+// └── [id]/page.tsx                # At /photos/42: returns <PhotoModal photoId={params.id} />
+
+// src/photos/layout.tsx
+import type { LayoutProps } from "./dinou";
+
+export default function PhotosLayout({ gallery, children }: LayoutProps) {
+  return (
+    <div className="relative">
+      {gallery}
+      {children}
+    </div>
+  );
+}`,
+                      },
+                      {
+                        id: "photos-pages",
+                        label: "page.tsx & [id]/page.tsx",
+                        language: "tsx",
+                        code: `// src/photos/page.tsx (URL: /photos — no modal open)
+export default function PhotosIndex() {
+  return null;
+}
+
+// src/photos/[id]/page.tsx (URL: /photos/42 — modal rendered on top of @gallery!)
+import type { PageProps } from "./dinou";
+import { PhotoModal } from "../components/photo-modal";
+
+export default function PhotoDetailModal({ params }: PageProps) {
+  // Closing the modal simply navigates back to "/photos" (or calls router.back())
+  return <PhotoModal photoId={params.id} />;
+}`,
+                      },
+                    ]}
+                  />
+                  <div className="text-xs text-muted-foreground space-y-1.5 leading-relaxed">
+                    <p>
+                      <strong className="text-foreground">Why this shines in Dinou:</strong> Because <code>src/photos/[id]/</code> has no <code>layout.tsx</code> of its own, clicking <code>&lt;Link href=&quot;/photos/42&quot; scroll=&#123;false&#125;&gt;</code> triggers <strong>0 layout fetches</strong>—<code>@gallery</code> stays mounted with scroll, filters, and loaded images intact, with zero <code>default.tsx</code> or <code>(.)</code> syntax.
+                    </p>
+                    <p className="text-[11px] text-muted-foreground/90">
+                      <em>Note on hard reload (F5):</em> Reloading <code>/photos/42</code> renders the modal on top of the gallery (matching soft-nav behavior). If you need a standalone full-page view without the gallery on hard reload, see Pattern 4 below.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Pattern 4 */}
+                <div className="rounded-xl border border-border bg-card p-5 not-prose space-y-3">
+                  <div className="flex items-center gap-2 font-bold text-sm text-foreground">
+                    <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-mono">4</span>
+                    <span>App-Wide Modal Over <em>Any</em> Arbitrary Page (<code>?modal=login</code> + Standalone <code>/login</code>)</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    <strong>Goal:</strong> Open a shareable login modal on top of <em>whichever</em> page the user is currently visiting (<code>/</code>, <code>/pricing</code>, <code>/docs</code>), while still offering a standalone <code>/login</code> route for direct links. Dinou intentionally omits <code>(.)</code> Intercepting Routes; the idiomatic equivalent is a lightweight <code>&quot;use client&quot;</code> modal host in your root <code>src/layout.tsx</code> driven by query parameters:
+                  </p>
+                  <TabbedCodeBlock
+                    defaultTab="modal-host"
+                    tabs={[
+                      {
+                        id: "modal-host",
+                        label: "src/components/global-modal-host.tsx",
+                        language: "tsx",
+                        code: `// src/components/global-modal-host.tsx
+"use client";
+
+import { usePathname, useRouter, useSearchParams } from "dinou";
+import { LoginForm } from "./login-form";
+
+export function GlobalModalHost() {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+
+  if (searchParams.get("modal") !== "login") {
+    return null;
+  }
+
+  const closeModal = () => {
+    const next = new URLSearchParams(searchParams.toString());
+    next.delete("modal");
+    const qs = next.toString();
+    router.replace(qs ? \`\${pathname}?\${qs}\` : pathname, { scroll: false });
+  };
+
+  return (
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+      <div className="bg-background rounded-xl p-6 shadow-xl">
+        <LoginForm onSuccess={closeModal} />
+        <button type="button" onClick={closeModal}>Close</button>
+      </div>
+    </div>
+  );
+}`,
+                      },
+                      {
+                        id: "root-and-trigger",
+                        label: "Root Layout & Trigger Links",
+                        language: "tsx",
+                        code: `// src/layout.tsx
+import type { LayoutProps } from "./dinou";
+import { GlobalModalHost } from "./components/global-modal-host";
+
+export default function RootLayout({ children }: LayoutProps) {
+  return (
+    <html lang="en">
+      <body>
+        {children}
+        <GlobalModalHost />
+      </body>
+    </html>
+  );
+}
+
+// Anywhere in the app (e.g. navbar on /pricing -> /pricing?modal=login, 0 layout fetches!):
+// <Link href="?modal=login" scroll={false}>Sign in</Link>
+//
+// Direct link or bookmark to the standalone full-page view (src/login/page.tsx):
+// <Link href="/login">Full login page</Link>`,
+                      },
+                    ]}
+                  />
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    <strong className="text-foreground">Honest trade-off:</strong> Using <code>?modal=login</code> works on <em>every</em> page, keeps static/ISR/PPR pages static (because <code>useSearchParams()</code> runs inside a Client Component), triggers <strong>0 layout fetches</strong>, supports browser Back/Forward, and even preserves the underlying page on <code>F5</code> reload (e.g. <code>/pricing?modal=login</code>). The only behavior unique to Next.js <code>(.)</code> Intercepting Routes is rendering two completely different screens for the exact path-only URL <code>/login</code> depending on whether the user arrived via soft navigation or a hard reload.
+                  </p>
+                </div>
+
+                {/* Quick Summary Equivalence Matrix */}
+                <div className="not-prose overflow-x-auto rounded-xl border border-border shadow-sm">
+                  <table className="w-full text-xs text-left">
+                    <thead className="bg-muted text-muted-foreground font-semibold uppercase tracking-wider">
+                      <tr>
+                        <th className="p-3">UI Pattern</th>
+                        <th className="p-3">Idiomatic Dinou Approach</th>
+                        <th className="p-3">Key Benefit</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border bg-card text-muted-foreground">
+                      <tr>
+                        <td className="p-3 font-semibold text-foreground">Persistent <code>@sidebar</code> across siblings</td>
+                        <td className="p-3"><code>layout.tsx</code> + <code>@sidebar/page.tsx</code></td>
+                        <td className="p-3">Zero <code>default.tsx</code>, 0 layout fetches across sibling pages.</td>
+                      </tr>
+                      <tr>
+                        <td className="p-3 font-semibold text-foreground">Contextual <code>@panel</code> per subroute</td>
+                        <td className="p-3">Shell <code>layout.tsx</code> + <code>(overview)/</code> + 3-line sub-layouts (or direct composition in <code>page.tsx</code>)</td>
+                        <td className="p-3">Zero 404 risks when adding panel-less pages; <code>O(1)</code> caching.</td>
+                      </tr>
+                      <tr>
+                        <td className="p-3 font-semibold text-foreground">Modal over a known section (<code>/photos/[id]</code>)</td>
+                        <td className="p-3">Inverted: <code>@gallery/page.tsx</code> + <code>page.tsx</code> (<code>null</code>) + <code>[id]/page.tsx</code> (<code>&lt;Dialog&gt;</code>)</td>
+                        <td className="p-3">0 layout fetches; background gallery stays mounted and cached.</td>
+                      </tr>
+                      <tr>
+                        <td className="p-3 font-semibold text-foreground">App-wide modal over any page</td>
+                        <td className="p-3"><code>&lt;GlobalModalHost /&gt;</code> in root <code>layout.tsx</code> + <code>?modal=login</code> + standalone <code>/login</code></td>
+                        <td className="p-3">Works over every page even on F5; preserves SSG/ISR/PPR cleanly.</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
               </div>
 
               <div id="error-containment" className="scroll-mt-20 mt-8 space-y-4">
                 <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                   <ShieldCheck className="h-5 w-5 text-emerald-500" />
-                  5.4. Slot Error Containment Architecture
+                  5.5. Slot Error Containment Architecture
                 </h3>
                 <p className="text-sm text-muted-foreground leading-relaxed">
                   Dinou isolates errors within parallel slots to prevent a single widget failure from crashing the entire page:

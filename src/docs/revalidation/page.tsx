@@ -258,14 +258,15 @@ export default function Page() {
                   </CardHeader>
                   <CardContent className="text-sm text-muted-foreground space-y-2">
                     <p>
-                      Caches React Server Component (RSC) payloads and layout segments in the browser tab
-                      memory (<code>pageCache</code> and <code>layoutCache</code>) for instant 0ms navigations
-                      and state-preserving transitions.
+                      Caches React Server Component (RSC) payloads and layout segments in browser tab
+                      memory (<code>pageCache</code> and <code>layoutCache</code>), automatically mirroring
+                      each route&apos;s server <code>revalidate</code> policy (volatile on <code>0</code>/PPR,
+                      timed TTL on ISR <code>N &gt;= 1</code>, indefinite on static <code>false</code>).
                     </p>
                     <p>
-                      Controlled via <code>&lt;Link fresh&gt;</code>,{" "}
-                      <code>router.refresh()</code>, and <code>refreshSlot()</code> without full browser
-                      reloads.
+                      Synchronized via <code>X-Dinou-Revalidated</code> and controllable on demand with{" "}
+                      <code>&lt;Link fresh&gt;</code>, <code>router.refresh()</code>, and{" "}
+                      <code>refreshSlot()</code>.
                     </p>
                   </CardContent>
                 </Card>
@@ -973,7 +974,7 @@ export async function refreshTrends() {
               <section id="router-caches" className="mt-6 scroll-mt-20">
                 <h3>5.1. The Router Caches (<code>pageCache</code> &amp; <code>layoutCache</code>)</h3>
                 <p>
-                  The Dinou client router maintains two internal in-memory maps in the browser tab:
+                  The Dinou client router maintains two bounded LRU in-memory maps (max 50 entries each) in the browser tab, using your route&apos;s server <strong><code>revalidate</code> configuration as the single source of truth</strong> across both server and client:
                 </p>
 
                 <div className="grid gap-6 md:grid-cols-2 not-prose my-4">
@@ -986,8 +987,14 @@ export async function refreshTrends() {
                     </CardHeader>
                     <CardContent className="text-sm text-muted-foreground space-y-2">
                       <p>
-                        Stores RSC payloads for previously visited routes. Repeat navigations or back/forward clicks
-                        resolve in <strong>0ms network time</strong> directly from memory.
+                        Stores RSC payloads for visited routes and obeys <code>X-Dinou-Cache-Mode</code> /{" "}
+                        <code>X-Dinou-Revalidate</code> (plus initial inline SSR metadata):{" "}
+                        <strong>dynamic</strong> (<code>revalidate = 0</code> / implicit bailout) and{" "}
+                        <strong>PPR</strong> routes automatically re-fetch fresh on forward <code>&lt;Link&gt;</code>{" "}
+                        visits, <strong>static ISR</strong> routes (<code>revalidate = N</code>) expire after{" "}
+                        <code>N</code> seconds, and <strong>permanent static</strong> routes stay cached for 0ms hits
+                        until LRU eviction, <code>X-Dinou-Revalidated</code>, or <code>&lt;Link fresh&gt;</code>. Browser
+                        Back/Forward (<code>popstate</code>) is always instant from memory.
                       </p>
                     </CardContent>
                   </Card>
@@ -1004,9 +1011,49 @@ export async function refreshTrends() {
                         When navigating between sibling pages sharing a layout (e.g. from <code>/dashboard/analytics</code>{" "}
                         to <code>/dashboard/settings</code>), the layout is <strong>neither re-fetched nor re-mounted</strong>.
                         Video players keep playing, inputs keep focus, and sidebar scroll positions persist unbroken.
+                        When re-entering a dynamic or expired-ISR layout from another layout branch, Dinou automatically fetches a fresh layout payload.
                       </p>
                     </CardContent>
                   </Card>
+                </div>
+
+                <div className="not-prose overflow-x-auto rounded-lg border border-border my-4">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Route Mode</TableHead>
+                        <TableHead>Forward <code>&lt;Link&gt;</code> / <code>router.push()</code></TableHead>
+                        <TableHead><code>&lt;Link fresh&gt;</code> / <code>&#123; fresh: true &#125;</code></TableHead>
+                        <TableHead>Back / Forward (<code>popstate</code>)</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      <TableRow>
+                        <TableCell className="text-xs font-semibold text-blue-600 dark:text-blue-400">Dynamic (<code>revalidate = 0</code> / bailout)</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">Always fresh (volatile on forward nav)</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">Always fresh + skips hover prefetch</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">Instant from cache</TableCell>
+                      </TableRow>
+                      <TableRow>
+                        <TableCell className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">PPR (<code>ppr = true</code>)</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">Always fresh (live dynamic holes)</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">Always fresh + skips hover prefetch</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">Instant from cache</TableCell>
+                      </TableRow>
+                      <TableRow>
+                        <TableCell className="text-xs font-semibold text-amber-600 dark:text-amber-400">Static ISR (<code>revalidate = N &gt;= 1</code>)</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">Cached for <code>N</code>s, then auto-expires</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">Bypasses even within <code>N</code>s window</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">Instant from cache</TableCell>
+                      </TableRow>
+                      <TableRow>
+                        <TableCell className="text-xs font-semibold text-purple-600 dark:text-purple-400">Static Permanent (<code>false</code> / omitted)</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">Cached until LRU (50), <code>X-Dinou-Revalidated</code>, or <code>fresh</code></TableCell>
+                        <TableCell className="text-xs text-muted-foreground">Bypasses client cache immediately</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">Instant from cache</TableCell>
+                      </TableRow>
+                    </TableBody>
+                  </Table>
                 </div>
               </section>
 
@@ -1014,8 +1061,7 @@ export async function refreshTrends() {
               <section id="link-fresh" className="mt-8 scroll-mt-20">
                 <h3>5.2. Bypassing Client Cache with <code>&lt;Link fresh&gt;</code></h3>
                 <p>
-                  Add the <code>fresh</code> prop to any <code>&lt;Link&gt;</code> component to bypass the client-side
-                  cache for that navigation:
+                  Because <strong>dynamic</strong> routes (<code>revalidate = 0</code> or implicit bailout), <strong>PPR</strong> routes, <strong>expired ISR</strong> routes, and same-tab Server Function <code>revalidate*()</code> mutations already refresh automatically on normal <code>&lt;Link&gt;</code> navigation, reserve <code>&lt;Link fresh&gt;</code> (or <code>router.push(url, &#123; fresh: true &#125;)</code>) for bypassing an <strong>unexpired Static or ISR</strong> client cache window (e.g., picking up an out-of-band CMS webhook or another user&apos;s edit) or explicitly skipping hover prefetch:
                 </p>
 
                 <CodeBlock
@@ -1024,17 +1070,17 @@ export async function refreshTrends() {
                 >
 {`import { Link } from "dinou";
 
-// Clicking this link deletes pageCache for /feed before navigating,
-// guaranteeing a real HTTP request to fetch fresh data from the server.
-<Link href="/feed" fresh>
-  View Latest Feed
+// Bypasses client pageCache even within an unexpired Static / ISR TTL window
+// (and skips hover prefetch), issuing a live no-store RSC request on click.
+<Link href="/catalog" fresh>
+  Check Latest Catalog
 </Link>`}
                 </CodeBlock>
 
                 <p className="text-sm text-muted-foreground">
-                  <strong>Note:</strong> <code>&lt;Link fresh&gt;</code> deletes the client in-memory cache for that
-                  destination; it does not clear static files on the server. If the server route is static, the server
-                  will return the compiled static RSC payload.
+                  <strong>Note:</strong> <code>&lt;Link fresh&gt;</code> evicts the browser&apos;s in-memory cache for that
+                  destination; it does not clear static files on the server. If the server route has an unexpired static
+                  cache that has not been revalidated on the server, the server will return its current stored RSC payload.
                 </p>
               </section>
 
@@ -1216,7 +1262,7 @@ export function LiveAnalyticsButton() {
                     <strong>Fresh Redirects from Server Functions:</strong> Returning <code>redirect(&quot;/orders&quot;)</code> from a Server Function automatically navigates with <code>&#123; fresh: true &#125;</code> so the destination view never shows a stale cached snapshot.
                   </li>
                   <li>
-                    <strong>Fresh PPR Dynamic Holes on SPA Re-Visits:</strong> Forward navigations (<code>&lt;Link&gt;</code>, <code>router.push</code>) back to a Partial Prerendering (PPR) route (<code>Page A → Page B → Page A</code>) automatically bypass stale <code>pageCache</code> promises so dynamic PPR <code>&lt;Suspense&gt;</code> holes re-evaluate fresh with the latest user state.
+                    <strong>Unified <code>revalidate</code>-Driven Freshness (Dynamic, PPR &amp; ISR TTLs):</strong> Forward navigations (<code>&lt;Link&gt;</code>, <code>router.push</code>) automatically keep <strong>Dynamic</strong> routes (<code>revalidate = 0</code> or implicit cookie/header/query bailout) and <strong>PPR</strong> routes fresh on every <code>A &rarr; B &rarr; A</code> re-visit, and automatically expire client-cached <strong>Static ISR</strong> entries (<code>revalidate = N &gt;= 1</code>) once <code>N</code> seconds elapse—without needing <code>&lt;Link fresh&gt;</code>.
                   </li>
                 </ul>
               </section>
@@ -1714,7 +1760,7 @@ export default defineConfig({
                       <TableRow>
                         <TableCell className="font-mono text-xs font-semibold">&lt;Link fresh&gt;</TableCell>
                         <TableCell className="text-xs text-muted-foreground"><code>&lt;Link&gt;</code> navigation</TableCell>
-                        <TableCell className="text-xs text-amber-600 dark:text-amber-400 font-semibold">Bypasses &amp; evicts <code>pageCache</code></TableCell>
+                        <TableCell className="text-xs text-amber-600 dark:text-amber-400 font-semibold">Bypasses &amp; evicts <code>pageCache</code> (even within an unexpired static/ISR TTL) &amp; skips hover prefetch</TableCell>
                         <TableCell className="text-xs text-muted-foreground">No (navigates to route)</TableCell>
                         <TableCell className="text-xs text-muted-foreground">No (serves server storage cache)</TableCell>
                       </TableRow>

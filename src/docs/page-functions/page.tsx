@@ -2138,9 +2138,9 @@ export const allowISG: PageFunctions["allowISG"] = true; // New posts under "alp
               <p className="mt-4">
                 The <code>revalidate</code> export is Dinou&apos;s{" "}
                 <strong>single source of truth</strong> for segment caching and
-                rendering behavior in both <code>page_functions.ts</code> and{" "}
-                <code>layout_functions.ts</code> (where layouts and child pages
-                maintain independent cache timers). It is measured in{" "}
+                rendering behavior across <strong>both the server and the browser&apos;s Client Router Cache</strong>{" "}
+                in <code>page_functions.ts</code> and <code>layout_functions.ts</code>{" "}
+                (where layouts and child pages maintain independent cache timers). It is measured in{" "}
                 <strong>seconds (s)</strong>.
               </p>
 
@@ -2156,8 +2156,11 @@ export const allowISG: PageFunctions["allowISG"] = true; // New posts under "alp
                     </span>
                     <p className="text-muted-foreground mt-1">
                       <strong>Dynamic SSR:</strong> Escapes static generation
-                      (which is the default). The page is rendered dynamically on
-                      every incoming request with live database reads.
+                      (which is the default). The route renders dynamically on
+                      every incoming HTTP request and automatically refreshes on
+                      every forward <code>&lt;Link&gt;</code> / <code>router.push()</code>{" "}
+                      re-visit (no <code>&lt;Link fresh&gt;</code> needed), while browser
+                      Back/Forward remains instant.
                     </p>
                   </div>
 
@@ -2167,9 +2170,11 @@ export const allowISG: PageFunctions["allowISG"] = true; // New posts under "alp
                     </span>
                     <p className="text-muted-foreground mt-1">
                       <strong>Incremental Static Regeneration (ISR):</strong>{" "}
-                      The pre-rendered HTML/RSC payload is served from static cache
-                      and re-evaluated in the background at most once every <code>N</code>{" "}
-                      seconds (stale-while-revalidate).
+                      Cached on both the server and the browser&apos;s Client Router Cache
+                      for <code>N</code> seconds. Within the window, visits resolve instantly;
+                      once <code>N</code> seconds pass, forward <code>&lt;Link&gt;</code> clicks
+                      automatically expire the client cache entry and the server re-evaluates in
+                      the background (stale-while-revalidate).
                     </p>
                   </div>
 
@@ -2179,11 +2184,11 @@ export const allowISG: PageFunctions["allowISG"] = true; // New posts under "alp
                     </span>
                     <p className="text-muted-foreground mt-1">
                       <strong>Pure Static (SSG):</strong> Pre-rendered at build
-                      time and cached indefinitely until explicit on-demand
+                      time and cached indefinitely on server and client until explicit on-demand
                       invalidation via <code>revalidatePage()</code>,{" "}
                       <code>revalidateLayout()</code>,{" "}
                       <code>revalidatePath()</code>, or{" "}
-                      <code>revalidateTag()</code>.
+                      <code>revalidateTag()</code> (or client LRU eviction / <code>&lt;Link fresh&gt;</code>).
                     </p>
                   </div>
                 </div>

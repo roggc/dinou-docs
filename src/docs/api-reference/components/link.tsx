@@ -43,7 +43,7 @@ export function LinkSection() {
             <span>Hover Prefetching &amp; Cache Freshness</span>
           </div>
           <p className="text-muted-foreground leading-relaxed">
-            By default, hovering over a link triggers an automatic background prefetch of the destination RSC payload and script chunks. When real-time accuracy is required, passing <code>fresh={true}</code> disables prefetching and forces an on-demand server roundtrip on click.
+            By default, hovering over a link prefetches the destination RSC payload and respects each route&apos;s server <code>revalidate</code> policy (Dynamic and PPR routes automatically refresh on forward clicks, ISR routes cache for <code>N</code>s, and permanent static routes cache until invalidated). Passing <code>fresh</code> skips hover prefetching and forces an on-demand <code>no-store</code> roundtrip even within an unexpired static/ISR client cache window.
           </p>
         </div>
       </div>
@@ -105,7 +105,7 @@ export function LinkSection() {
               <td className="p-3 font-mono text-[11px] text-foreground align-top">boolean</td>
               <td className="p-3 font-mono text-[11px] text-muted-foreground align-top">false</td>
               <td className="p-3 align-top leading-relaxed">
-                Forces an on-demand server roundtrip upon navigation, bypassing any client-side router cache. Automatically skips hover prefetching when set to <code>true</code>.
+                Forces an on-demand <code>no-store</code> server roundtrip upon click, bypassing the client router cache even within an unexpired Static or ISR TTL window (and automatically skipping hover prefetch). Not required for Dynamic (<code>revalidate = 0</code> / bailout) or PPR routes, which already refresh automatically on forward navigation.
               </td>
             </tr>
             <tr>
@@ -201,34 +201,34 @@ export function NavigationBar() {
             },
             {
               id: "fresh-cache-busting",
-              label: "live-orders.tsx (Forced Fresh)",
+              label: "catalog-actions.tsx (Forced Fresh)",
               language: "tsx",
-              code: `// src/components/order-actions.tsx (Client Component)
+              code: `// src/components/catalog-actions.tsx (Client Component)
 "use client";
 
 import { Link } from "dinou";
 import { RefreshCw } from "lucide-react";
 
-export function OrderQuickActions() {
+export function CatalogQuickActions() {
   return (
     <div className="flex items-center gap-3">
-      {/* Normal soft navigation with hover prefetch */}
-      <Link
-        href="/orders/archive"
-        className="text-xs text-muted-foreground hover:underline"
-      >
-        View Archive
-      </Link>
-
-      {/* Forced server round-trip: bypasses client RSC cache */}
+      {/* Normal soft navigation: obeys each route's server \`revalidate\` policy automatically */}
       <Link
         href="/orders/live"
+        className="text-xs text-muted-foreground hover:underline"
+      >
+        Live Orders (auto-fresh if dynamic/PPR)
+      </Link>
+
+      {/* Bypass an unexpired Static/ISR client TTL (e.g. after an out-of-band webhook);
+          \`fresh\` automatically skips hover prefetch as well */}
+      <Link
+        href="/catalog"
         fresh
-        prefetch={false}
         className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-600 text-white text-xs rounded hover:bg-emerald-700"
       >
         <RefreshCw className="h-3.5 w-3.5" />
-        <span>Live Monitor (Force Fresh)</span>
+        <span>Latest Catalog (Bypass Client TTL)</span>
       </Link>
     </div>
   );

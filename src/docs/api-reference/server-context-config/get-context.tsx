@@ -74,6 +74,10 @@ export function GetContextSection() {
                 <strong className="text-foreground font-mono">req.ctx / ctx.ctx:</strong>
                 <div className="text-[11px]">Platform execution context for background work (e.g. Cloudflare / Netlify <code>ctx.waitUntil()</code>).</div>
               </div>
+              <div>
+                <strong className="text-foreground font-mono">ctx.cspNonce:</strong>
+                <div className="text-[11px]">Per-request CSP nonce (set explicitly, extracted from <code>Content-Security-Policy</code>, or forwarded via <code>x-nonce</code>), automatically stamped onto all HTML <code>&lt;script&gt;</code> tags at delivery time—including cached SSG/ISR/PPR shells.</div>
+              </div>
             </div>
           </div>
 

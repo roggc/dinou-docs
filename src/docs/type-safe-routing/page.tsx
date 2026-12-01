@@ -1453,7 +1453,7 @@ export default function WorkspaceRootLayout({ children, sidebar }: LayoutProps) 
                     </p>
                     <ul className="list-disc pl-4 space-y-1 pt-1">
                       <li>Excludes parked/escaped folders (<code>_*</code>—ignored by both the router and bundlers) and transparently unwraps route groups (<code>(group)</code>).</li>
-                      <li>Separates navigable <code>page.*</code> URLs from intermediate <code>layout.*</code> / <code>layout_functions.*</code> and parallel <code>@slot</code> segments (including <code>@slots</code> inside <code>(group)</code> folders and optional/catch-all slot sub-segments).</li>
+                      <li>Separates navigable <code>page.*</code> URLs from intermediate <code>layout.*</code> / <code>layout_functions.*</code> and layout-scoped parallel <code>@slot</code> folders (including <code>@slots</code> inside <code>(group)</code> folders and under dynamic, optional, or catch-all parent segments).</li>
                     </ul>
                   </CardContent>
                 </Card>

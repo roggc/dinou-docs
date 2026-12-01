@@ -211,6 +211,11 @@ export default function RequestContextPage() {
                         <td className="p-3 text-muted-foreground">Platform execution context (e.g. Cloudflare/Netlify <code>ctx.waitUntil(promise)</code>).</td>
                       </TableRow>
                       <TableRow>
+                        <td className="p-3 font-mono font-semibold text-foreground">cspNonce</td>
+                        <td className="p-3 font-mono text-muted-foreground">string | undefined</td>
+                        <td className="p-3 text-muted-foreground">Per-request cryptographic CSP nonce (auto-extracted from <code>Content-Security-Policy</code>, explicit <code>context.cspNonce</code>, or <code>x-nonce</code>). Automatically stamped on all HTML <code>&lt;script&gt;</code> tags at delivery time—even on cached SSG/ISR/PPR shells. See <Link href="/docs/plugins#csp-nonce" className="text-blue-500 hover:underline font-medium">Strict CSP &amp; Nonce</Link>.</td>
+                      </TableRow>
+                      <TableRow>
                         <td className="p-3 font-mono font-semibold text-foreground">[customKey]</td>
                         <td className="p-3 font-mono text-muted-foreground">any</td>
                         <td className="p-3 text-muted-foreground">Arbitrary request-scoped properties attached by <code>plugin.onRequest</code> (e.g. <code>userId</code>, <code>locale</code>, <code>tenant</code>).</td>

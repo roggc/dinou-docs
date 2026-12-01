@@ -170,7 +170,7 @@ export default function Page() {
                           </span>
                         </td>
                         <td className="py-2.5 px-3.5 text-muted-foreground">
-                          Parallel route rendered concurrently and injected as the named <code>slot</code> prop into the sibling <code>layout.tsx</code>. Supports isolated <code>@slot/error.tsx</code> containment.
+                          Layout-scoped parallel slot rendered concurrently and injected as the named <code>slot</code> prop into the sibling <code>layout.tsx</code> (no <code>default.tsx</code> needed; 0 layout fetches across siblings). Supports isolated <code>@slot/error.tsx</code> containment.
                         </td>
                       </tr>
                       <tr>
@@ -819,7 +819,7 @@ export default function Page() {
                           {`href? | to?, params?, from?, prefetch?, fresh?, scroll?, ...<a>`}
                         </td>
                         <td className="py-2.5 px-3.5 text-muted-foreground">
-                          SPA navigation component (<code>prefetch</code> and <code>scroll</code> default to <code>true</code>). Supports dynamic <code>params</code>, relative <code>from</code>, <code>fresh</code> cache bypass, and <code>scroll=&#123;false&#125;</code> to preserve scroll position. External URLs, <code>target</code>, and <code>download</code> use native browser behavior.
+                          SPA navigation component (<code>prefetch</code> and <code>scroll</code> default to <code>true</code>). Mirrors server <code>revalidate</code> automatically (Dynamic &amp; PPR always fresh; ISR cached <code>N</code>s; permanent static cached until invalidated). Supports dynamic <code>params</code>, relative <code>from</code>, <code>fresh</code> (bypass unexpired static/ISR client TTL &amp; skip prefetch), and <code>scroll=&#123;false&#125;</code>.
                         </td>
                         <td className="py-2.5 px-3.5 text-right">
                           <Link href="/docs/api-reference#link" className="text-primary hover:underline inline-flex items-center gap-1 font-medium">
@@ -1036,7 +1036,7 @@ export default function Page() {
                           () =&gt; RequestContextStore
                         </td>
                         <td className="py-2.5 px-3.5 text-muted-foreground">
-                          Synchronous AsyncLocalStorage access (never <code>null</code>): <code>req</code> (<code>cookies</code>, <code>headers</code>, <code>path</code>, <code>rawPath</code>, <code>isRscRequest</code>), <code>res</code>, unified <code>env</code> (<code>DinouEnv</code> + KV/D1/R2), and <code>ctx</code>.
+                          Synchronous AsyncLocalStorage access (never <code>null</code>): <code>req</code> (<code>cookies</code>, <code>headers</code>, <code>path</code>, <code>rawPath</code>, <code>isRscRequest</code>), <code>res</code>, unified <code>env</code> (<code>DinouEnv</code> + KV/D1/R2), <code>ctx</code>, and per-request <code>cspNonce</code>.
                         </td>
                         <td className="py-2.5 px-3.5 text-right whitespace-nowrap space-x-2">
                           <Link href="/docs/request-context" className="text-primary hover:underline inline-flex items-center gap-1 font-medium">
