@@ -3241,7 +3241,7 @@ export const docSearchIndex: DocSearchItem[] = [
   },
   {
     "id": "toc:/docs/plugins#csp-nonce",
-    "title": "6.6 Strict CSP & Per-Request Nonce",
+    "title": "6.6 Deep Dive: Strict CSP & Per-Request Nonce",
     "href": "/docs/plugins#csp-nonce",
     "section": "Styling, Assets & Config",
     "pageTitle": "Plugins",

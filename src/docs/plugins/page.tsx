@@ -47,7 +47,7 @@ const tocItems = [
   { id: "pattern-context", title: "6.3 Pattern 2: Middleware, Response Headers & Context Mutation", level: 3 },
   { id: "context-server-functions", title: "6.4 Context Sharing with Server Functions", level: 3 },
   { id: "ssg-vs-runtime", title: "6.5 Build-Time SSG vs. Runtime Cached Pages", level: 3 },
-  { id: "csp-nonce", title: "6.6 Strict CSP & Per-Request Nonce", level: 3 },
+  { id: "csp-nonce", title: "6.6 Deep Dive: Strict CSP & Per-Request Nonce", level: 3 },
   { id: "execution-timeline", title: "7. Deep Dive: Execution Points (configureServer vs. onRequest)", level: 2 },
   { id: "universal-setup-files", title: "8. Compile-Time Setup Files (setupFiles)", level: 2 },
   { id: "setup-hierarchy", title: "8.1 Resolution & Precedence Hierarchy", level: 3 },
@@ -870,38 +870,132 @@ export async function updateProfile(formData: FormData) {
                 </ul>
               </div>
 
-              {/* Strict CSP & Per-Request Nonce */}
-              <div id="csp-nonce" className="mt-8 space-y-3 scroll-mt-20">
-                <h3 className="text-lg font-bold flex items-center gap-2">
-                  <ShieldCheck className="h-5 w-5 text-emerald-500" />
-                  <span>6.6 Strict CSP &amp; Per-Request <code>nonce</code> (Works with Cached SSG/ISR/PPR!)</span>
-                </h3>
-                <p>
-                  A strict <strong>Content Security Policy (CSP)</strong> protects your users against XSS attacks by telling the browser to execute <em>only</em> <code>&lt;script&gt;</code> tags that carry a fresh, single-use random token (a <code>nonce</code>) matching the response&apos;s <code>Content-Security-Policy</code> header—blocking injected inline scripts without needing <code>&apos;unsafe-inline&apos;</code>.
-                </p>
-                <p>
-                  Normally, per-request nonces clash with static caching because you cannot bake a single nonce into a shared cached HTML file. Dinou solves this natively across <strong>all runtimes</strong> (Node.js, Cloudflare Workers, Deno, Bun, and Netlify):
-                </p>
-                <ul className="text-xs text-muted-foreground space-y-1.5 list-disc pl-5">
-                  <li>
-                    <strong>Cached Shells Stay 100% Nonce-Free:</strong> Pre-rendered SSG, ISR, and PPR shells in <code>.dinou/dist2</code>, Redis, or Edge KV are stored without any nonce and remain safely shareable across all users.
-                  </li>
-                  <li>
-                    <strong>Zero-Buffering Delivery-Time Stamping:</strong> Right as an HTML response is sent to the browser, Dinou&apos;s streaming HTML rewriter stamps <code>nonce=&quot;...&quot;</code> onto every opening <code>&lt;script&gt;</code> tag (React bootstrap modules, import maps, inline RSC payloads, PPR resume &amp; dynamic hole scripts) while leaving comments, script bodies, and already-nonced tags untouched. When no CSP nonce is active on a request, Dinou skips the rewriter with zero overhead.
-                  </li>
-                  <li>
-                    <strong>Automatic Resolution Order:</strong> Dinou resolves the request&apos;s nonce (and validates it strictly against attribute-injection characters) in priority order: explicit <code>context.cspNonce</code> &rarr; <code>&apos;nonce-...&apos;</code> extracted from <code>Content-Security-Policy</code> / <code>Content-Security-Policy-Report-Only</code> (following W3C CSP3 precedence: <code>script-src-elem</code> &rarr; <code>script-src</code> &rarr; <code>default-src</code>) &rarr; incoming <code>x-nonce</code> request header (e.g. set by an upstream reverse proxy).
-                  </li>
-                </ul>
+              {/* Deep Dive: Strict CSP & Per-Request Nonce */}
+              <div id="csp-nonce" className="mt-10 scroll-mt-20">
+                <div className="rounded-xl border border-emerald-500/25 bg-emerald-50/25 dark:bg-emerald-950/20 p-6 not-prose space-y-6">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
+                      <ShieldCheck className="h-6 w-6" />
+                    </div>
+                    <div>
+                      <h3 className="text-lg font-bold text-foreground m-0">
+                        6.6 Deep Dive: Strict CSP &amp; Per-Request <code>nonce</code>
+                      </h3>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        Strong XSS protection without <code>&apos;unsafe-inline&apos;</code>—even on cached SSG, ISR, and PPR pages.
+                      </p>
+                    </div>
+                  </div>
 
-                <TabbedCodeBlock
-                  containerClassName="w-full overflow-hidden rounded-lg my-4"
-                  tabs={[
-                    {
-                      id: "csp-plugin",
-                      label: "1. Set CSP Header in onRequest",
-                      language: "typescript",
-                      code: `// src/plugins/strict-csp.ts
+                  {/* Why it matters + How Dinou solves it */}
+                  <div className="space-y-2.5 text-xs text-muted-foreground leading-relaxed">
+                    <p>
+                      <strong className="text-foreground">What problem does a CSP nonce solve?</strong> A strict <strong>Content Security Policy (CSP)</strong> protects users against XSS attacks by telling the browser to execute <em>only</em> <code>&lt;script&gt;</code> tags that carry a fresh, single-use random token (a <code>nonce</code>) matching the response&apos;s <code>Content-Security-Policy</code> header. That way, even if an attacker injects a rogue <code>&lt;script&gt;</code> tag into the page, the browser refuses to run it.
+                    </p>
+                    <p>
+                      <strong className="text-foreground">Why static caching normally breaks it—and how Dinou solves it:</strong> Because every HTTP request needs a <em>different</em> random nonce, you cannot bake a single nonce into a shared static HTML file. Dinou solves this natively across <strong>all runtimes</strong> (Node.js, Cloudflare Workers, Deno, Bun, and Netlify): pre-rendered SSG, ISR, and PPR shells in <code>.dinou/dist2</code>, Redis, or Edge KV remain <strong>100% nonce-free and shareable</strong>, while Dinou&apos;s zero-buffering streaming HTML rewriter stamps <code>nonce=&quot;...&quot;</code> onto every opening <code>&lt;script&gt;</code> tag (React bootstrap modules, import maps, inline RSC payloads, PPR resume &amp; dynamic hole scripts) <strong>strictly at HTTP delivery time</strong>—skipping HTML comments, script bodies, and tags that already carry a <code>nonce</code>, with zero overhead on requests that do not use CSP nonces.
+                    </p>
+                  </div>
+
+                  {/* Setting the Nonce: 3 Ways (Priority Order) */}
+                  <div className="space-y-2.5">
+                    <h4 className="text-sm font-semibold text-foreground m-0">
+                      1. How to Set the Nonce (3 Supported Ways, in Priority Order)
+                    </h4>
+                    <div className="overflow-x-auto rounded-lg border border-border bg-card">
+                      <table className="w-full text-xs text-left">
+                        <thead className="bg-muted text-muted-foreground font-semibold">
+                          <tr>
+                            <th className="p-3 w-16">Priority</th>
+                            <th className="p-3 w-52">Method</th>
+                            <th className="p-3">How It Works &amp; When to Use It</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border text-muted-foreground">
+                          <tr>
+                            <td className="p-3 font-mono font-semibold text-foreground align-top">1st</td>
+                            <td className="p-3 font-mono font-semibold text-blue-600 dark:text-blue-400 align-top">
+                              context.cspNonce = nonce
+                            </td>
+                            <td className="p-3 align-top leading-relaxed">
+                              <strong>Explicit assignment in <code>onRequest</code>.</strong> Useful when your <code>Content-Security-Policy</code> header is added later (e.g. by another middleware or reverse proxy) or when you want to force a specific nonce value with top priority.
+                            </td>
+                          </tr>
+                          <tr className="bg-emerald-500/5">
+                            <td className="p-3 font-mono font-semibold text-emerald-700 dark:text-emerald-400 align-top">2nd<br /><span className="text-[10px] font-sans font-semibold uppercase">Recommended</span></td>
+                            <td className="p-3 font-mono font-semibold text-emerald-700 dark:text-emerald-400 align-top">
+                              Content-Security-Policy header
+                            </td>
+                            <td className="p-3 align-top leading-relaxed">
+                              <strong>One-shot setup in <code>onRequest</code> via <code>context.res.setHeader(&quot;Content-Security-Policy&quot;, ...)</code></strong> (or <code>Content-Security-Policy-Report-Only</code>). Since the browser already requires this HTTP header to enforce CSP, setting it once does everything: Dinou automatically extracts <code>&apos;nonce-...&apos;</code> following W3C CSP3 precedence (<code>script-src-elem</code> &rarr; <code>script-src</code> &rarr; <code>default-src</code>), populates <code>getContext().cspNonce</code>, and stamps every HTML <code>&lt;script&gt;</code> tag on delivery.
+                            </td>
+                          </tr>
+                          <tr>
+                            <td className="p-3 font-mono font-semibold text-foreground align-top">3rd</td>
+                            <td className="p-3 font-mono font-semibold text-purple-600 dark:text-purple-400 align-top">
+                              x-nonce request header
+                            </td>
+                            <td className="p-3 align-top leading-relaxed">
+                              <strong>Zero-plugin proxy / CDN mode.</strong> If an upstream proxy (Nginx, Caddy, Cloudflare) already generates the per-request nonce and injects the CSP header, simply forward it as <code>x-nonce</code>—Dinou picks it up automatically with zero plugin code.
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground leading-relaxed">
+                      All resolved nonces are validated strictly before injection so malformed or untrusted characters can never break out of an HTML attribute.
+                    </p>
+                  </div>
+
+                  {/* Reading getContext().cspNonce: Do you even need to? */}
+                  <div className="space-y-2.5">
+                    <h4 className="text-sm font-semibold text-foreground m-0">
+                      2. Reading <code>getContext().cspNonce</code>: When Do You Actually Need It?
+                    </h4>
+                    <div className="grid gap-4 md:grid-cols-2 text-xs">
+                      <div className="p-4 rounded-lg border bg-background/80 space-y-1.5">
+                        <div className="font-semibold text-emerald-700 dark:text-emerald-400">
+                          For HTML &lt;script&gt; tags: Usually NOT needed!
+                        </div>
+                        <p className="text-muted-foreground leading-relaxed">
+                          Dinou&apos;s delivery-time HTML rewriter automatically stamps <code>nonce=&quot;...&quot;</code> onto <strong>every</strong> <code>&lt;script&gt;</code> tag in the response—including React/Dinou runtime scripts <em>and</em> any <code>&lt;script&gt;</code> tags you render yourself in JSX (if a tag already has <code>nonce=...</code>, Dinou leaves it untouched without duplicating).
+                        </p>
+                      </div>
+                      <div className="p-4 rounded-lg border bg-background/80 space-y-1.5">
+                        <div className="font-semibold text-blue-700 dark:text-blue-400">
+                          When reading getContext().cspNonce IS useful
+                        </div>
+                        <ul className="list-disc pl-4 space-y-1 text-muted-foreground leading-relaxed">
+                          <li>
+                            <strong>Inline <code>&lt;style nonce=&#123;cspNonce&#125;&gt;</code> or CSS-in-JS:</strong> Dinou&apos;s automatic rewriter stamps <code>&lt;script&gt;</code> tags, not <code>&lt;style&gt;</code> tags.
+                          </li>
+                          <li>
+                            <strong>Dynamic client loaders:</strong> Pass <code>cspNonce</code> as a prop from a Server Component to a Client Component or third-party SDK that creates scripts/styles dynamically at runtime.
+                          </li>
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Static / PPR Shell Caution */}
+                  <div className="p-3.5 rounded-lg border border-amber-500/30 bg-amber-50/60 dark:bg-amber-950/30 text-xs text-muted-foreground leading-relaxed">
+                    <strong className="text-amber-700 dark:text-amber-300">Important for Cached Static, ISR &amp; PPR Shells:</strong>{" "}
+                    Never expect <code>getContext().cspNonce</code> to vary inside a cached static shell—static shells are rendered once and shared across all visitors. For <code>&lt;script&gt;</code> tags inside static/ISR/PPR shells, rely on Dinou&apos;s automatic delivery-time stamping. Only read <code>getContext().cspNonce</code> inside <strong>Dynamic SSR</strong> routes (<code>revalidate = 0</code>) or inside a <strong><code>&lt;Suspense&gt;</code> PPR dynamic hole</strong> (where code executes per request).
+                  </div>
+
+                  {/* Practical Code Tabs */}
+                  <div className="space-y-2">
+                    <h4 className="text-sm font-semibold text-foreground m-0">
+                      3. Complete Implementation Examples
+                    </h4>
+                    <TabbedCodeBlock
+                      containerClassName="w-full overflow-hidden rounded-lg"
+                      tabs={[
+                        {
+                          id: "csp-plugin",
+                          label: "Recommended: CSP Header in onRequest",
+                          language: "typescript",
+                          code: `// src/plugins/strict-csp.ts
 import type { DinouPlugin } from "dinou";
 
 function generateNonce(): string {
@@ -923,35 +1017,55 @@ export function strictCspPlugin(): DinouPlugin {
         "base-uri 'self'",
       ].join("; ");
 
-      // That's it! Dinou automatically extracts 'nonce-...' from the header,
-      // exposes getContext().cspNonce, and stamps every <script> tag at delivery time.
+      // One line does it all: sends the CSP header to the browser, populates
+      // getContext().cspNonce automatically, and stamps every <script> tag on delivery!
       context.res.setHeader("Content-Security-Policy", csp);
     },
   };
 }`,
-                    },
-                    {
-                      id: "csp-consume",
-                      label: "2. Optional: Read getContext().cspNonce",
-                      language: "tsx",
-                      code: `// src/components/analytics-script.tsx (Server Component or PPR dynamic hole)
+                        },
+                        {
+                          id: "csp-explicit",
+                          label: "Explicit context.cspNonce / Proxy x-nonce",
+                          language: "typescript",
+                          code: `// Option B: Explicit assignment when CSP headers are set elsewhere (e.g. proxy or later middleware)
+import type { DinouPlugin } from "dinou";
+
+export const explicitNoncePlugin: DinouPlugin = {
+  name: "explicit-csp-nonce",
+  onRequest(request, context) {
+    // Takes highest precedence (overrides CSP header extraction & x-nonce)
+    context.cspNonce = request.headers.get("x-edge-nonce") ?? undefined;
+  },
+};
+
+// Option C: Upstream proxy (Nginx / Cloudflare / Caddy) already sets:
+//   - Response header: Content-Security-Policy: script-src 'nonce-<VALUE>' 'strict-dynamic'
+//   - Forwarded request header to Dinou: x-nonce: <VALUE>
+// -> Zero plugin code needed! Dinou automatically reads x-nonce and stamps all <script> tags.`,
+                        },
+                        {
+                          id: "csp-consume",
+                          label: "Reading getContext().cspNonce (<style> / Dynamic Hole)",
+                          language: "tsx",
+                          code: `// Use inside a Dynamic SSR route (revalidate = 0) or a <Suspense> PPR dynamic hole
+// (for ordinary <script> tags in static shells, Dinou stamps them automatically—no read needed!)
 import { getContext } from "dinou";
 
-export function AnalyticsScript() {
-  // Useful if you also render your own custom <script> or pass the nonce to a 3rd-party loader
+export async function ThemeNonceStyle({ css }: { css: string }) {
   const { cspNonce } = getContext();
 
   return (
-    <script
-      nonce={cspNonce}
-      src="https://analytics.example.com/tracker.js"
-      defer
-    />
+    // Useful for <style> tags (auto-stamping covers <script>, not <style>)
+    // or passing cspNonce as a prop to a Client Component / CSS-in-JS provider
+    <style nonce={cspNonce} dangerouslySetInnerHTML={{ __html: css }} />
   );
 }`,
-                    },
-                  ]}
-                />
+                        },
+                      ]}
+                    />
+                  </div>
+                </div>
               </div>
             </section>
 
