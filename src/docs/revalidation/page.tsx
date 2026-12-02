@@ -108,6 +108,11 @@ const tocItems = [
     level: 3,
   },
   {
+    id: "mid-isr-transitions",
+    title: "4.5. Mid-ISR Status Transitions, Tombstones & Rollback Safety",
+    level: 3,
+  },
+  {
     id: "client-side-refresh",
     title: "5. Client-Side Surgical Revalidation",
     level: 2,
@@ -130,6 +135,11 @@ const tocItems = [
   {
     id: "refresh-slot",
     title: "5.4. refreshSlot & router.refreshSlot",
+    level: 3,
+  },
+  {
+    id: "auto-client-cache-sync",
+    title: "5.5. Automatic Client Cache Sync (X-Dinou-Revalidated)",
     level: 3,
   },
   {
@@ -248,14 +258,15 @@ export default function Page() {
                   </CardHeader>
                   <CardContent className="text-sm text-muted-foreground space-y-2">
                     <p>
-                      Caches React Server Component (RSC) payloads and layout segments in the browser tab
-                      memory (<code>pageCache</code> and <code>layoutCache</code>) for instant 0ms navigations
-                      and state-preserving transitions.
+                      Caches React Server Component (RSC) payloads and layout segments in browser tab
+                      memory (<code>pageCache</code> and <code>layoutCache</code>), automatically mirroring
+                      each route&apos;s server <code>revalidate</code> policy (volatile on <code>0</code>/PPR,
+                      timed TTL on ISR <code>N &gt;= 1</code>, indefinite on static <code>false</code>).
                     </p>
                     <p>
-                      Controlled via <code>&lt;Link fresh&gt;</code>,{" "}
-                      <code>router.refresh()</code>, and <code>refreshSlot()</code> without full browser
-                      reloads.
+                      Synchronized via <code>X-Dinou-Revalidated</code> and controllable on demand with{" "}
+                      <code>&lt;Link fresh&gt;</code>, <code>router.refresh()</code>, and{" "}
+                      <code>refreshSlot()</code>.
                     </p>
                   </CardContent>
                 </Card>
@@ -486,7 +497,7 @@ export async function updateWorkspaceBranding(newTitle: string) {
                       <strong>O(1) Layout Regeneration:</strong> Calling <code>revalidateLayout(&quot;/dashboard&quot;)</code> re-executes only <code>src/dashboard/layout.tsx</code> (and its <code>layout_functions.ts</code>), atomically writes the new <code>layout.rsc</code>, and increments <code>layout.metadata.json</code>&apos;s monotonic <code>generatedAt</code> timestamp. Zero child pages are executed.
                     </li>
                     <li>
-                      <strong>Lazy Sub-Layout Propagation:</strong> If nested sub-layouts exist under <code>/dashboard</code> (e.g. <code>/dashboard/team/layout.tsx</code>), Dinou detects the newer parent layout timestamp when a route under <code>/dashboard/team</code> is visited and lazily updates the nested <code>layout.rsc</code> on demand.
+                      <strong>Lazy Multi-Level Sub-Layout Recomposition (0 Child Layout Runs):</strong> If nested static sub-layouts exist under <code>/dashboard</code> (e.g. <code>/dashboard/team/layout.tsx</code>), Dinou detects the newer parent timestamp when a route under <code>/dashboard/team</code> is visited and lazily recomposes the nested <code>layout.rsc</code> from its cached per-level own fragment—<strong>without re-executing the child layout or resetting its independent ISR TTL</strong>. Likewise, calling <code>revalidateLayout(&quot;/dashboard/team&quot;)</code> updates only the nested sub-layout without touching <code>/dashboard</code>.
                     </li>
                     <li>
                       <strong>Lazy <code>index.html</code> Re-composition (0 <code>page.tsx</code> Executions):</strong> The next time any child route (e.g. <code>/dashboard/analytics</code>) is requested via hard reload (F5) or direct URL visit, Dinou sees that <code>layout.metadata.json</code> is newer than the page&apos;s <code>metadata.json</code>. It immediately re-composes a fresh <code>index.html</code> (or PPR <code>shell.html</code>) by combining the <strong>already-cached <code>page.rsc</code></strong> with the <strong>new <code>layout.rsc</code></strong>—without re-executing the child <code>page.tsx</code> or its <code>getProps()</code>!
@@ -594,7 +605,8 @@ export async function refreshDashboardSegment() {
                 <p>
                   All three path helpers—<code>revalidatePage</code>, <code>revalidateLayout</code>, and{" "}
                   <code>revalidatePath</code>—accept both absolute route pathnames (e.g.{" "}
-                  <code>&quot;/catalog&quot;</code>) and relative paths (<code>&quot;./&quot;</code>,{" "}
+                  <code>&quot;/catalog&quot;</code>, including routes backed by transparent <code>(group)</code>{" "}
+                  folders or 0-segment <code>[[...slug]]</code> co-located layouts) and relative paths (<code>&quot;./&quot;</code>,{" "}
                   <code>&quot;..&quot;</code>, <code>&quot;../featured&quot;</code>) when called inside{" "}
                   <Link href="/docs/server-functions">Server Functions</Link>. Dinou resolves relative paths
                   against the automatic <code>x-dinou-current-path</code> request header attached by its client
@@ -903,6 +915,46 @@ export async function refreshTrends() {
 }`}
                 </CodeBlock>
               </section>
+
+              {/* 4.5 Mid-ISR Status Transitions, Tombstones & Rollback Safety */}
+              <section id="mid-isr-transitions" className="mt-8 scroll-mt-20">
+                <h3>4.5. Mid-ISR Status Transitions, Tombstones &amp; Rollback Safety</h3>
+                <p>
+                  Real-world content is not always a static <code>200 OK</code> forever—products get discontinued, articles move to new URLs, and upstream APIs occasionally fail during a background refresh. Dinou&apos;s revalidation engine handles all three failure and lifecycle transitions safely:
+                </p>
+
+                <div className="grid gap-4 md:grid-cols-3 not-prose my-5 text-xs">
+                  <div className="p-4 rounded-lg border border-border bg-card space-y-1.5">
+                    <div className="font-semibold text-foreground flex items-center gap-1.5">
+                      <AlertTriangle className="h-4 w-4 text-amber-500" />
+                      <span>Mid-ISR Non-200 Transitions</span>
+                    </div>
+                    <p className="text-muted-foreground leading-relaxed">
+                      If a previously cached static/PPR page starts returning <code>res.status(404)</code> / <code>410</code>, calls <code>redirect()</code>, or flips <code>validateParams()</code> to <code>false</code> during ISR regeneration, Dinou atomically transitions that route to live/tombstoned status (preserving causal <code>_old</code> snapshots for in-flight hydration) and records a distributed tombstone so sibling pods and Edge KV isolates never resurrect stale <code>200</code> HTML. If the route later returns <code>200</code> again, it automatically recovers back to cached static/PPR.
+                    </p>
+                  </div>
+
+                  <div className="p-4 rounded-lg border border-border bg-card space-y-1.5">
+                    <div className="font-semibold text-foreground flex items-center gap-1.5">
+                      <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                      <span>Last-Known-Good Slot Rollback</span>
+                    </div>
+                    <p className="text-muted-foreground leading-relaxed">
+                      If regenerating a <code>&lt;DinouCacheSlot&gt;</code> throws an unhandled database or network error during <code>revalidateTag()</code>, Dinou automatically rolls back and preserves the last-known-good <code>slot.json</code> and <code>slot.metadata.json</code> snapshot rather than leaving visitors with a broken widget.
+                    </p>
+                  </div>
+
+                  <div className="p-4 rounded-lg border border-border bg-card space-y-1.5">
+                    <div className="font-semibold text-foreground flex items-center gap-1.5">
+                      <Zap className="h-4 w-4 text-blue-500" />
+                      <span>O(1) Tag Indexing &amp; Fast Edge Discovery</span>
+                    </div>
+                    <p className="text-muted-foreground leading-relaxed">
+                      <code>FileSystemStorage</code> and <code>MemoryStorage</code> maintain an O(1) inverted tag index for near-instant <code>revalidateTag()</code> lookups regardless of cache size, while <code>CloudflareKVStorage</code> discovers tagged entries directly via <code>kv.list()</code> metadata with zero extra <code>kv.get()</code> roundtrips.
+                    </p>
+                  </div>
+                </div>
+              </section>
             </section>
 
             {/* 5. Client-Side Revalidation */}
@@ -922,7 +974,7 @@ export async function refreshTrends() {
               <section id="router-caches" className="mt-6 scroll-mt-20">
                 <h3>5.1. The Router Caches (<code>pageCache</code> &amp; <code>layoutCache</code>)</h3>
                 <p>
-                  The Dinou client router maintains two internal in-memory maps in the browser tab:
+                  The Dinou client router maintains two bounded LRU in-memory maps (max 50 entries each) in the browser tab, using your route&apos;s server <strong><code>revalidate</code> configuration as the single source of truth</strong> across both server and client:
                 </p>
 
                 <div className="grid gap-6 md:grid-cols-2 not-prose my-4">
@@ -935,8 +987,14 @@ export async function refreshTrends() {
                     </CardHeader>
                     <CardContent className="text-sm text-muted-foreground space-y-2">
                       <p>
-                        Stores RSC payloads for previously visited routes. Repeat navigations or back/forward clicks
-                        resolve in <strong>0ms network time</strong> directly from memory.
+                        Stores RSC payloads for visited routes and obeys <code>X-Dinou-Cache-Mode</code> /{" "}
+                        <code>X-Dinou-Revalidate</code> (plus initial inline SSR metadata):{" "}
+                        <strong>dynamic</strong> (<code>revalidate = 0</code> / implicit bailout) and{" "}
+                        <strong>PPR</strong> routes automatically re-fetch fresh on forward <code>&lt;Link&gt;</code>{" "}
+                        visits, <strong>static ISR</strong> routes (<code>revalidate = N</code>) expire after{" "}
+                        <code>N</code> seconds, and <strong>permanent static</strong> routes stay cached for 0ms hits
+                        until LRU eviction, <code>X-Dinou-Revalidated</code>, or <code>&lt;Link fresh&gt;</code>. Browser
+                        Back/Forward (<code>popstate</code>) is always instant from memory.
                       </p>
                     </CardContent>
                   </Card>
@@ -953,9 +1011,49 @@ export async function refreshTrends() {
                         When navigating between sibling pages sharing a layout (e.g. from <code>/dashboard/analytics</code>{" "}
                         to <code>/dashboard/settings</code>), the layout is <strong>neither re-fetched nor re-mounted</strong>.
                         Video players keep playing, inputs keep focus, and sidebar scroll positions persist unbroken.
+                        When re-entering a dynamic or expired-ISR layout from another layout branch, Dinou automatically fetches a fresh layout payload.
                       </p>
                     </CardContent>
                   </Card>
+                </div>
+
+                <div className="not-prose overflow-x-auto rounded-lg border border-border my-4">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Route Mode</TableHead>
+                        <TableHead>Forward <code>&lt;Link&gt;</code> / <code>router.push()</code></TableHead>
+                        <TableHead><code>&lt;Link fresh&gt;</code> / <code>&#123; fresh: true &#125;</code></TableHead>
+                        <TableHead>Back / Forward (<code>popstate</code>)</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      <TableRow>
+                        <TableCell className="text-xs font-semibold text-blue-600 dark:text-blue-400">Dynamic (<code>revalidate = 0</code> / bailout)</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">Always fresh (volatile on forward nav)</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">Always fresh + skips hover prefetch</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">Instant from cache</TableCell>
+                      </TableRow>
+                      <TableRow>
+                        <TableCell className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">PPR (<code>ppr = true</code>)</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">Always fresh (live dynamic holes)</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">Always fresh + skips hover prefetch</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">Instant from cache</TableCell>
+                      </TableRow>
+                      <TableRow>
+                        <TableCell className="text-xs font-semibold text-amber-600 dark:text-amber-400">Static ISR (<code>revalidate = N &gt;= 1</code>)</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">Cached for <code>N</code>s, then auto-expires</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">Bypasses even within <code>N</code>s window</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">Instant from cache</TableCell>
+                      </TableRow>
+                      <TableRow>
+                        <TableCell className="text-xs font-semibold text-purple-600 dark:text-purple-400">Static Permanent (<code>false</code> / omitted)</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">Cached until LRU (50), <code>X-Dinou-Revalidated</code>, or <code>fresh</code></TableCell>
+                        <TableCell className="text-xs text-muted-foreground">Bypasses client cache immediately</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">Instant from cache</TableCell>
+                      </TableRow>
+                    </TableBody>
+                  </Table>
                 </div>
               </section>
 
@@ -963,8 +1061,7 @@ export async function refreshTrends() {
               <section id="link-fresh" className="mt-8 scroll-mt-20">
                 <h3>5.2. Bypassing Client Cache with <code>&lt;Link fresh&gt;</code></h3>
                 <p>
-                  Add the <code>fresh</code> prop to any <code>&lt;Link&gt;</code> component to bypass the client-side
-                  cache for that navigation:
+                  Because <strong>dynamic</strong> routes (<code>revalidate = 0</code> or implicit bailout), <strong>PPR</strong> routes, <strong>expired ISR</strong> routes, and same-tab Server Function <code>revalidate*()</code> mutations already refresh automatically on normal <code>&lt;Link&gt;</code> navigation, reserve <code>&lt;Link fresh&gt;</code> (or <code>router.push(url, &#123; fresh: true &#125;)</code>) for bypassing an <strong>unexpired Static or ISR</strong> client cache window (e.g., picking up an out-of-band CMS webhook or another user&apos;s edit) or explicitly skipping hover prefetch:
                 </p>
 
                 <CodeBlock
@@ -973,17 +1070,17 @@ export async function refreshTrends() {
                 >
 {`import { Link } from "dinou";
 
-// Clicking this link deletes pageCache for /feed before navigating,
-// guaranteeing a real HTTP request to fetch fresh data from the server.
-<Link href="/feed" fresh>
-  View Latest Feed
+// Bypasses client pageCache even within an unexpired Static / ISR TTL window
+// (and skips hover prefetch), issuing a live no-store RSC request on click.
+<Link href="/catalog" fresh>
+  Check Latest Catalog
 </Link>`}
                 </CodeBlock>
 
                 <p className="text-sm text-muted-foreground">
-                  <strong>Note:</strong> <code>&lt;Link fresh&gt;</code> deletes the client in-memory cache for that
-                  destination; it does not clear static files on the server. If the server route is static, the server
-                  will return the compiled static RSC payload.
+                  <strong>Note:</strong> <code>&lt;Link fresh&gt;</code> evicts the browser&apos;s in-memory cache for that
+                  destination; it does not clear static files on the server. If the server route has an unexpired static
+                  cache that has not been revalidated on the server, the server will return its current stored RSC payload.
                 </p>
               </section>
 
@@ -1150,6 +1247,25 @@ export function LiveAnalyticsButton() {
                   </Card>
                 </div>
               </section>
+
+              {/* 5.5 Automatic Server-to-Client Cache Sync */}
+              <section id="auto-client-cache-sync" className="mt-8 scroll-mt-20">
+                <h3>5.5. Automatic Client Cache Sync (<code>X-Dinou-Revalidated</code>)</h3>
+                <p>
+                  You do not need to manually wire <code>&lt;Link fresh&gt;</code> everywhere after a mutation. Dinou automatically synchronizes server invalidations with the browser&apos;s in-memory router caches:
+                </p>
+                <ul>
+                  <li>
+                    <strong>Server Function Revalidation Hints (<code>X-Dinou-Revalidated</code>):</strong> Whenever a Server Function calls <code>revalidatePage()</code>, <code>revalidateLayout()</code>, <code>revalidatePath()</code>, or <code>revalidateTag()</code>, Dinou automatically attaches an <code>X-Dinou-Revalidated</code> response header (or streaming Flight directive). The browser router intercepts it and surgically evicts every matching entry from <code>pageCache</code> and <code>layoutCache</code>—including already-prefetched links—so the next navigation fetches fresh server output automatically.
+                  </li>
+                  <li>
+                    <strong>Fresh Redirects from Server Functions:</strong> Returning <code>redirect(&quot;/orders&quot;)</code> from a Server Function automatically navigates with <code>&#123; fresh: true &#125;</code> so the destination view never shows a stale cached snapshot.
+                  </li>
+                  <li>
+                    <strong>Unified <code>revalidate</code>-Driven Freshness (Dynamic, PPR &amp; ISR TTLs):</strong> Forward navigations (<code>&lt;Link&gt;</code>, <code>router.push</code>) automatically keep <strong>Dynamic</strong> routes (<code>revalidate = 0</code> or implicit cookie/header/query bailout) and <strong>PPR</strong> routes fresh on every <code>A &rarr; B &rarr; A</code> re-visit, and automatically expire client-cached <strong>Static ISR</strong> entries (<code>revalidate = N &gt;= 1</code>) once <code>N</code> seconds elapse—without needing <code>&lt;Link fresh&gt;</code>.
+                  </li>
+                </ul>
+              </section>
             </section>
 
             {/* 6. Storage Adapters */}
@@ -1301,17 +1417,17 @@ export function LiveAnalyticsButton() {
                       <TableRow>
                         <TableCell className="font-mono text-xs font-semibold">RedisStorage</TableCell>
                         <TableCell className="text-xs">Distributed Clusters</TableCell>
-                        <TableCell className="text-xs text-muted-foreground">Shared cluster cache across Kubernetes pods or multi-container VPS (default prefix <code>&quot;dinou:cache:&quot;</code>, lazy <code>.dinou/dist2</code> hydration &amp; cluster tombstones).</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">Shared cluster cache across Kubernetes pods or multi-container VPS (default prefix <code>&quot;dinou:cache:&quot;</code>, lazy <code>.dinou/dist2</code> hydration, cluster tombstones, and bounded <code>timeoutMs</code> = <code>5000</code> ms).</TableCell>
                       </TableRow>
                       <TableRow>
                         <TableCell className="font-mono text-xs font-semibold">CloudflareKVStorage</TableCell>
                         <TableCell className="text-xs">Cloudflare Workers</TableCell>
-                        <TableCell className="text-xs text-muted-foreground">Globally replicated edge key-value storage. Auto-bound via DINOU_CACHE in wrangler.toml (zero config).</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">Globally replicated edge KV auto-bound via <code>DINOU_CACHE</code> in <code>wrangler.toml</code> (zero config). Supports cross-isolate tombstones, zero-<code>kv.get()</code> <code>kv.list()</code> tag discovery, automatic <code>&gt;1024 B</code> metadata overflow handling, and bounded <code>timeoutMs</code> (default <code>5000</code> ms).</TableCell>
                       </TableRow>
                       <TableRow>
                         <TableCell className="font-mono text-xs font-semibold">DenoKVStorage</TableCell>
                         <TableCell className="text-xs">Deno Deploy / Deno KV</TableCell>
-                        <TableCell className="text-xs text-muted-foreground">Built-in distributed ACID key-value store. Auto-bound via Deno.openKv() (zero config).</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">Built-in distributed ACID key-value store auto-bound via <code>Deno.openKv()</code> (zero config) with cross-isolate tombstones, tag invalidations, batched chunk writes for large pages/slots (&gt;800 KiB), atomic multi-chunk cleanup, and bounded <code>timeoutMs</code> (default <code>5000</code> ms).</TableCell>
                       </TableRow>
                       <TableRow>
                         <TableCell className="font-mono text-xs font-semibold">MemoryStorage</TableCell>
@@ -1343,10 +1459,23 @@ await redis.connect();
 
 export default defineConfig({
   // Accepts an optional string prefix (default "dinou:cache:")
-  // or options object: { prefix?: string; hydrateFromDisk?: boolean }
-  storage: new RedisStorage(redis, { prefix: "dinou:cache:" }),
+  // or options object: { prefix?: string; hydrateFromDisk?: boolean; timeoutMs?: number }
+  storage: new RedisStorage(redis, {
+    prefix: "dinou:cache:",
+    timeoutMs: 5000, // Per-operation timeout (default 5000ms or DINOU_STORAGE_TIMEOUT_MS; 0 disables)
+  }),
 });`}
                 </CodeBlock>
+
+                <Alert className="not-prose my-5 border-amber-500/20 bg-amber-50/40 dark:bg-amber-950/20">
+                  <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                  <AlertTitle className="text-xs font-semibold text-amber-900 dark:text-amber-200">
+                    Fault-Tolerant Outage Degradation &amp; Request-Scoped Timeouts
+                  </AlertTitle>
+                  <AlertDescription className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                    <code>RedisStorage</code>, <code>CloudflareKVStorage</code>, and <code>DenoKVStorage</code> enforce a bounded per-operation I/O timeout (<code>timeoutMs</code>, default <code>5000</code> ms, configurable via <code>DINOU_STORAGE_TIMEOUT_MS</code>, or <code>0</code> to disable). If a remote store hangs or throws <code>ECONNREFUSED</code>/<code>503</code>, Dinou short-circuits remaining storage reads for that single request (avoiding cascading <code>N × timeoutMs</code> stalls), degrades cleanly to live <code>200 OK</code> SSR/RSC/Slot rendering without <code>500</code> errors or leaked SWR locks, never poisons in-memory tombstones or inverted tag indexes on failed writes/deletes, and resumes caching automatically on the very next request once the backend recovers.
+                  </AlertDescription>
+                </Alert>
 
                 {/* MemoryStorage Deep Dive Box */}
                 <div className="not-prose my-6 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.02] dark:bg-emerald-500/[0.04] p-5 shadow-sm space-y-4">
@@ -1631,7 +1760,7 @@ export default defineConfig({
                       <TableRow>
                         <TableCell className="font-mono text-xs font-semibold">&lt;Link fresh&gt;</TableCell>
                         <TableCell className="text-xs text-muted-foreground"><code>&lt;Link&gt;</code> navigation</TableCell>
-                        <TableCell className="text-xs text-amber-600 dark:text-amber-400 font-semibold">Bypasses &amp; evicts <code>pageCache</code></TableCell>
+                        <TableCell className="text-xs text-amber-600 dark:text-amber-400 font-semibold">Bypasses &amp; evicts <code>pageCache</code> (even within an unexpired static/ISR TTL) &amp; skips hover prefetch</TableCell>
                         <TableCell className="text-xs text-muted-foreground">No (navigates to route)</TableCell>
                         <TableCell className="text-xs text-muted-foreground">No (serves server storage cache)</TableCell>
                       </TableRow>
@@ -1655,6 +1784,13 @@ export default defineConfig({
                         <TableCell className="text-xs text-amber-600 dark:text-amber-400 font-semibold">Re-fetches and replaces matching slot DOM (by ID, tag, or <code>&quot;*&quot;</code>)</TableCell>
                         <TableCell className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">Yes (entire page, layout &amp; scroll preserved)</TableCell>
                         <TableCell className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">Only with <code>{`{ fresh: true }`}</code> (+ splices host shell)</TableCell>
+                      </TableRow>
+                      <TableRow>
+                        <TableCell className="font-mono text-xs font-semibold">Automatic (<code>X-Dinou-Revalidated</code>)</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">Server Function calling <code>revalidate*()</code></TableCell>
+                        <TableCell className="text-xs text-amber-600 dark:text-amber-400 font-semibold">Surgically purges matching <code>pageCache</code> &amp; <code>layoutCache</code> entries (incl. prefetches)</TableCell>
+                        <TableCell className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">Yes (applies seamlessly on next navigation)</TableCell>
+                        <TableCell className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">Yes (server storage already purged by the action)</TableCell>
                       </TableRow>
                     </TableBody>
                   </Table>

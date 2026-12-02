@@ -170,7 +170,7 @@ export default function Page() {
                           </span>
                         </td>
                         <td className="py-2.5 px-3.5 text-muted-foreground">
-                          Parallel route rendered concurrently and injected as the named <code>slot</code> prop into the sibling <code>layout.tsx</code>. Supports isolated <code>@slot/error.tsx</code> containment.
+                          Layout-scoped parallel slot rendered concurrently and injected as the named <code>slot</code> prop into the sibling <code>layout.tsx</code> (no <code>default.tsx</code> needed; 0 layout fetches across siblings). Supports isolated <code>@slot/error.tsx</code> containment.
                         </td>
                       </tr>
                       <tr>
@@ -184,7 +184,7 @@ export default function Page() {
                           </span>
                         </td>
                         <td className="py-2.5 px-3.5 text-muted-foreground">
-                          Error UI rendered when an unhandled exception occurs within this route or <code>@slot</code> subtree. Receives <code>{`{ error, params }`}</code>.
+                          Error UI rendered when an unhandled exception occurs within this route or <code>@slot</code> subtree (preserving cached ancestor layouts). Receives <code>{`{ error, params, reset? }`}</code> (with <code>error.digest</code> safe hydration and auto-injected <code>reset()</code> in <code>&quot;use client&quot;</code> boundaries).
                         </td>
                       </tr>
                       <tr>
@@ -240,7 +240,7 @@ export default function Page() {
                           </span>
                         </td>
                         <td className="py-2.5 px-3.5 text-muted-foreground">
-                          AOT-bundled global config via <code>defineConfig()</code> (<code>reactCompiler</code>, <code>reactStrictMode</code>, <code>ppr</code>, <code>allowISG</code>, <code>storage</code>, <code>setupFiles</code>, <code>assetExtensions</code>, <code>plugins</code>). Optional root <code>dinou.setup.{`{ts,mjs,js}`}</code> runs pre-boot polyfills.
+                          AOT-bundled global config via <code>defineConfig()</code> (<code>reactCompiler</code>, <code>reactStrictMode</code>, <code>ppr</code>, <code>allowISG</code>, <code>storage</code>, <code>setupFiles</code>, <code>assetExtensions</code>, <code>security</code>, <code>plugins</code>). Optional root <code>dinou.setup.{`{ts,mjs,js}`}</code> runs pre-boot polyfills.
                         </td>
                       </tr>
                     </tbody>
@@ -816,10 +816,10 @@ export default function Page() {
                           </span>
                         </td>
                         <td className="py-2.5 px-3.5 font-mono text-muted-foreground">
-                          {`href? | to?, params?, from?, prefetch?, fresh?, ...<a>`}
+                          {`href? | to?, params?, from?, prefetch?, fresh?, scroll?, ...<a>`}
                         </td>
                         <td className="py-2.5 px-3.5 text-muted-foreground">
-                          SPA navigation component (<code>prefetch</code> defaults to <code>true</code>). Supports dynamic <code>params</code>, relative <code>from</code>, and <code>fresh</code> cache bypass. External URLs, <code>target</code>, and <code>download</code> use native browser behavior.
+                          SPA navigation component (<code>prefetch</code> and <code>scroll</code> default to <code>true</code>). Mirrors server <code>revalidate</code> automatically (Dynamic &amp; PPR always fresh; ISR cached <code>N</code>s; permanent static cached until invalidated). Supports dynamic <code>params</code>, relative <code>from</code>, <code>fresh</code> (bypass unexpired static/ISR client TTL &amp; skip prefetch), and <code>scroll=&#123;false&#125;</code>.
                         </td>
                         <td className="py-2.5 px-3.5 text-right">
                           <Link href="/docs/api-reference#link" className="text-primary hover:underline inline-flex items-center gap-1 font-medium">
@@ -901,7 +901,7 @@ export default function Page() {
                           {`{ push, replace, refresh, refreshSlot, back, forward }`}
                         </td>
                         <td className="py-2.5 px-3.5 text-muted-foreground">
-                          Memoized imperative router supporting <code>{`{ fresh, params, from }`}</code>, external URLs, <code>refresh({`{ layout: true }`})</code>, and slot updates.
+                          Memoized imperative router supporting <code>{`{ fresh, scroll, params, from }`}</code>, external URLs, <code>refresh({`{ layout: true }`})</code>, and slot updates.
                         </td>
                         <td className="py-2.5 px-3.5 text-right">
                           <Link href="/docs/api-reference#userouter" className="text-primary hover:underline inline-flex items-center gap-1 font-medium">
@@ -1036,7 +1036,7 @@ export default function Page() {
                           () =&gt; RequestContextStore
                         </td>
                         <td className="py-2.5 px-3.5 text-muted-foreground">
-                          Synchronous AsyncLocalStorage access (never <code>null</code>): <code>req</code> (<code>cookies</code>, <code>headers</code>, <code>path</code>, <code>rawPath</code>, <code>isRscRequest</code>), <code>res</code>, unified <code>env</code> (<code>DinouEnv</code> + KV/D1/R2), and <code>ctx</code>.
+                          Synchronous AsyncLocalStorage access (never <code>null</code>): <code>req</code> (<code>cookies</code>, <code>headers</code>, <code>path</code>, <code>rawPath</code>, <code>isRscRequest</code>), <code>res</code>, unified <code>env</code> (<code>DinouEnv</code> + KV/D1/R2), <code>ctx</code>, and per-request <code>cspNonce</code>.
                         </td>
                         <td className="py-2.5 px-3.5 text-right whitespace-nowrap space-x-2">
                           <Link href="/docs/request-context" className="text-primary hover:underline inline-flex items-center gap-1 font-medium">
@@ -1090,7 +1090,7 @@ export default function Page() {
                           (config: DinouConfig) =&gt; DinouConfig
                         </td>
                         <td className="py-2.5 px-3.5 text-muted-foreground">
-                          Type helper for <code>dinou.config.{`{ts,mjs,js,cjs}`}</code> (<code>reactCompiler</code>, <code>reactStrictMode</code>, <code>ppr</code>, <code>allowISG</code>, <code>storage</code>, <code>setupFiles</code>, <code>assetExtensions</code>, <code>plugins</code>).
+                          Type helper for <code>dinou.config.{`{ts,mjs,js,cjs}`}</code> (<code>reactCompiler</code>, <code>reactStrictMode</code>, <code>ppr</code>, <code>allowISG</code>, <code>storage</code>, <code>setupFiles</code>, <code>assetExtensions</code>, <code>security</code>, <code>plugins</code>).
                         </td>
                         <td className="py-2.5 px-3.5 text-right">
                           <Link href="/docs/api-reference#defineconfig" className="text-primary hover:underline inline-flex items-center gap-1 font-medium">
@@ -1124,7 +1124,7 @@ export default function Page() {
                           FileSystemStorage, RedisStorage, CloudflareKVStorage, DenoKVStorage, MemoryStorage
                         </td>
                         <td className="py-2.5 px-3.5 text-muted-foreground">
-                          Pluggable ISR/ISG/PPR cache backends plus <code>StorageAdapter</code> base class, <code>getStorageAdapter()</code>, and <code>setStorageAdapter()</code>.
+                          Pluggable ISR/ISG/PPR cache backends (remote adapters enforce bounded <code>timeoutMs</code> = <code>5000</code> ms / <code>DINOU_STORAGE_TIMEOUT_MS</code> with live-SSR outage fallback), plus <code>StorageAdapter</code>, <code>getStorageAdapter()</code>, and <code>setStorageAdapter()</code>.
                         </td>
                         <td className="py-2.5 px-3.5 text-right">
                           <Link href="/docs/api-reference#storage-adapters-list" className="text-primary hover:underline inline-flex items-center gap-1 font-medium">
@@ -1308,7 +1308,7 @@ export default function Page() {
                           out/ (Static CDN)
                         </td>
                         <td className="py-2.5 px-3.5 text-muted-foreground">
-                          Exports self-contained static HTML, segmented RSC payloads, and assets for CDN/GitHub Pages hosting with SPA navigation.
+                          Exports self-contained static HTML (including auto-rendered root <code>out/404.html</code>), segmented RSC payloads, and assets for CDN/GitHub Pages hosting with SPA navigation.
                         </td>
                         <td className="py-2.5 px-3.5 text-right">
                           <Link href="/docs/rendering" className="text-primary hover:underline inline-flex items-center gap-1 font-medium">

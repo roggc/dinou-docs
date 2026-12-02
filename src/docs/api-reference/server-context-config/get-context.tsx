@@ -74,6 +74,10 @@ export function GetContextSection() {
                 <strong className="text-foreground font-mono">req.ctx / ctx.ctx:</strong>
                 <div className="text-[11px]">Platform execution context for background work (e.g. Cloudflare / Netlify <code>ctx.waitUntil()</code>).</div>
               </div>
+              <div>
+                <strong className="text-foreground font-mono">ctx.cspNonce:</strong>
+                <div className="text-[11px]">Per-request CSP nonce (set explicitly, extracted from <code>Content-Security-Policy</code>, or forwarded via <code>x-nonce</code>), automatically stamped onto all HTML <code>&lt;script&gt;</code> tags at delivery time—including cached SSG/ISR/PPR shells.</div>
+              </div>
             </div>
           </div>
 
@@ -90,7 +94,7 @@ export function GetContextSection() {
               </div>
               <div>
                 <strong className="text-foreground font-mono">res.clearCookie(name, options?):</strong>
-                <div className="text-[11px]">Expires and clears an existing HTTP cookie.</div>
+                <div className="text-[11px]">Expires and clears an existing HTTP cookie (defaults to <code>path: &quot;/&quot;</code> when omitted).</div>
               </div>
               <div>
                 <strong className="text-foreground font-mono">res.setHeader(name, value):</strong>
@@ -102,7 +106,7 @@ export function GetContextSection() {
               </div>
               <div>
                 <strong className="text-foreground font-mono">res.redirect(status?, url):</strong>
-                <div className="text-[11px]">Executes a native HTTP redirect (defaults to status <code>302</code>).</div>
+                <div className="text-[11px]">Executes a sanitized HTTP redirect (defaults to status <code>302</code>) with built-in open-redirect protection; also works inside PPR dynamic holes.</div>
               </div>
             </div>
           </div>

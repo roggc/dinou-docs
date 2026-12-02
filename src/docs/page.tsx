@@ -68,7 +68,7 @@ export default function Page() {
             <div className="flex flex-wrap gap-2 pt-2">
               <Badge variant="secondary" className="text-xs font-mono">React 19 Native</Badge>
               <Badge variant="secondary" className="text-xs font-mono">Tri-Bundler (esbuild / Rollup / Webpack)</Badge>
-              <Badge variant="secondary" className="text-xs font-mono">3D Caching &amp; PPR</Badge>
+              <Badge variant="secondary" className="text-xs font-mono">3D Caching (Layouts / Slots / PPR)</Badge>
               <Badge variant="secondary" className="text-xs font-mono">100% Ejectable</Badge>
               <Badge variant="secondary" className="text-xs font-mono">Universal Deploy</Badge>
             </div>
@@ -387,7 +387,7 @@ npm run dev`}
 │       └── [slug]/
 │           ├── page.tsx       # Dynamic segment (/docs/:slug)
 │           └── page_functions.ts # getStaticPaths, allowISG, validateParams & ISR
-├── dinou.config.ts            # Optional AOT config (ppr, allowISG, reactCompiler, assetExtensions, storage, plugins)
+├── dinou.config.ts            # Optional AOT config (ppr, allowISG, reactCompiler, assetExtensions, storage, security, plugins)
 ├── dinou.setup.ts             # Optional Line-1 pre-boot setup / polyfills
 ├── .env / .env.local          # Server secrets & DINOU_PUBLIC_* client vars (auto-typed in routes.d.ts)
 ├── .dinou/                    # Auto-generated build outputs (dist1/2/3), types & contextual ./dinou (gitignored)

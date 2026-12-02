@@ -141,7 +141,7 @@ export function RedirectSection() {
               Invoked from browser form actions or event handlers via a dedicated HTTP <code>POST</code> request.
             </p>
             <p className="text-muted-foreground leading-relaxed">
-              The server executes the mutation, intercepts the internal redirect signal before streaming, and returns redirection metadata (<code>X-Dinou-Redirect</code> / JSON payload). The client RPC proxy drives a smooth SPA push transition <strong>without a full page reload</strong>, preserving client state.
+              The server executes the mutation, intercepts the internal redirect signal before streaming, and returns redirection metadata (<code>X-Dinou-Redirect</code> / JSON payload). The client RPC proxy drives a smooth SPA push transition with <strong><code>&#123; fresh: true &#125;</code></strong> (bypassing stale client cache without a full page reload). For native No-JS <code>&lt;form action&gt;</code> submissions, Dinou responds with a standard <code>303 See Other</code> redirect preserving any <code>Set-Cookie</code> headers.
             </p>
           </div>
 
@@ -203,7 +203,7 @@ export function RedirectSection() {
             <span>Built-in Open-Redirect Protection</span>
           </div>
           <p className="text-muted-foreground leading-relaxed">
-            Dinou&apos;s runtime sanitizes redirect targets automatically before emitting <code>Location</code> or <code>x-rsc-redirect</code> headers. Protocol-relative URLs (e.g. <code>//evil.com</code>) and non-HTTP schemes (<code>javascript:</code>, <code>data:</code>) are rejected and fall back to <code>&quot;/&quot;</code>.
+            Dinou&apos;s runtime sanitizes redirect targets automatically across <code>redirect()</code>, <code>res.redirect()</code>, and <code>&lt;ClientRedirect /&gt;</code> before emitting <code>Location</code> or <code>x-rsc-redirect</code> headers. Protocol-relative URLs (<code>//evil.com</code>, <code>///evil.com</code>), backslash variants (<code>/\</code>, <code>\/</code>), dangerous schemes (<code>javascript:</code>, <code>data:</code>, <code>vbscript:</code>), and CRLF control characters are rejected and fall back safely to <code>&quot;/&quot;</code>.
           </p>
           <p className="text-muted-foreground leading-relaxed">
             In <strong>SSR / RSC</strong> contexts, both single-slash internal paths (<code>/dashboard</code>) and explicit <code>http://</code> / <code>https://</code> destinations are permitted; inside <strong><code>&quot;use server&quot;</code> Server Functions</strong>, targets are strictly constrained to internal single-slash routes (<code>/...</code>).
@@ -272,11 +272,11 @@ export function RedirectSection() {
                   <span className="font-mono text-emerald-600 dark:text-emerald-400 font-semibold">No</span> (dedicated POST)
                 </td>
                 <td className="p-3 font-mono text-[11px] text-foreground align-top">
-                  HTTP 200 OK<br />
-                  <span className="text-muted-foreground font-sans">RPC redirect payload</span>
+                  HTTP 200 OK (JS RPC)<br />
+                  <span className="text-muted-foreground font-sans">HTTP 303 See Other (No-JS form)</span>
                 </td>
                 <td className="p-3 align-top">
-                  Soft SPA navigation (<code>push</code>)
+                  Soft SPA navigation (<code>push</code> with <code>fresh: true</code>) or native 303 PRG
                 </td>
                 <td className="p-3 align-top">
                   Form mutations, cart checkout, login actions

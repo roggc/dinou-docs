@@ -98,27 +98,27 @@ export function StorageAdaptersSection() {
                   Serializes content and metadata as JSON under a configurable key prefix (default: <code>&quot;dinou:cache:&quot;</code>), plus Redis-backed cluster tombstones (<code>__tombstone__:*</code>) and tag invalidation timestamps (<code>__tag_inv__:*</code>). Auto-detects <code>node-redis</code> v4/v5 (<code>scanIterator</code>), <code>ioredis</code> (<code>scanStream</code>), <code>@upstash/redis</code> (<code>keys</code>), and cursor <code>scan</code> clients.
                 </td>
                 <td className="p-3 align-top leading-relaxed">
-                  Multi-container Kubernetes clusters, AWS ECS, Google Cloud Run, distributed Node.js / Bun servers. Lazily hydrates cold keys from <code>.dinou/dist2</code> by default (<code>hydrateFromDisk: true</code>).
+                  Multi-container Kubernetes clusters, AWS ECS, Google Cloud Run, distributed Node.js / Bun servers. Lazily hydrates cold keys from <code>.dinou/dist2</code> by default (<code>hydrateFromDisk: true</code>) and enforces a bounded per-operation I/O timeout (<code>timeoutMs: 5000</code> by default, or <code>DINOU_STORAGE_TIMEOUT_MS</code>).
                 </td>
               </tr>
               <tr>
                 <td className="p-3 font-mono font-semibold text-primary align-top">CloudflareKVStorage</td>
-                <td className="p-3 font-mono text-[11px] text-foreground align-top">new CloudflareKVStorage(kvNamespace: any)</td>
+                <td className="p-3 font-mono text-[11px] text-foreground align-top">new CloudflareKVStorage(kvNamespace: any, options?: CloudflareKVStorageOptions)</td>
                 <td className="p-3 align-top leading-relaxed">
-                  Leverages Cloudflare KV native metadata attributes via <code>getWithMetadata()</code> and <code>put(..., &#123; metadata &#125;)</code>, with automatic cursor pagination in <code>keys()</code> beyond 1,000 keys.
+                  Leverages Cloudflare KV native metadata attributes via <code>getWithMetadata()</code> and <code>put(..., &#123; metadata &#125;)</code>, zero-<code>kv.get()</code> <code>kv.list()</code> tag discovery, automatic <code>&gt;1024 B</code> metadata overflow handling, and cursor pagination beyond 1,000 keys.
                 </td>
                 <td className="p-3 align-top leading-relaxed">
-                  Cloudflare Workers at global edge scale (auto-selected from <code>env.DINOU_CACHE</code> when bound).
+                  Cloudflare Workers at global edge scale (auto-selected from <code>env.DINOU_CACHE</code> when bound). Supports <code>hydrateFromDisk</code> and <code>timeoutMs</code> (default <code>5000</code> ms / <code>DINOU_STORAGE_TIMEOUT_MS</code>).
                 </td>
               </tr>
               <tr>
                 <td className="p-3 font-mono font-semibold text-primary align-top">DenoKVStorage</td>
-                <td className="p-3 font-mono text-[11px] text-foreground align-top">new DenoKVStorage(kvInstance?: any)</td>
+                <td className="p-3 font-mono text-[11px] text-foreground align-top">new DenoKVStorage(kvInstance?: any, options?: DenoKVStorageOptions)</td>
                 <td className="p-3 align-top leading-relaxed">
-                  Stores atomic key-value records with automatic 16KB payload chunking for large HTML/RSC artifacts. Auto-opens via <code>DENO_KV_URL</code>, <code>DENO_DEPLOYMENT_ID</code>, or <code>DENO_KV_PATH</code> (default <code>.dinou/kv.db</code>) when omitted.
+                  Stores atomic key-value records with automatic 16KB payload chunking, batched atomic writes for very large pages or slots (&gt;800 KiB, safely staying under Deno KV&apos;s per-transaction size cap), cross-isolate tombstones, and batched old-chunk cleanup. Auto-opens via <code>DENO_KV_URL</code>, <code>DENO_DEPLOYMENT_ID</code>, or <code>DENO_KV_PATH</code> (default <code>.dinou/kv.db</code>) when omitted.
                 </td>
                 <td className="p-3 align-top leading-relaxed">
-                  Deno Deploy &amp; Deno Edge runtimes (auto-selected when <code>Deno.openKv</code> is available).
+                  Deno Deploy &amp; Deno Edge runtimes (auto-selected when <code>Deno.openKv</code> is available). Supports <code>hydrateFromDisk</code> and <code>timeoutMs</code> (default <code>5000</code> ms / <code>DINOU_STORAGE_TIMEOUT_MS</code>).
                 </td>
               </tr>
               <tr>
@@ -285,10 +285,11 @@ const redis = new Redis(process.env.REDIS_URL || "redis://localhost:6379");
 
 export default defineConfig({
   // Share ISR pages and <DinouCacheSlot> fragments across all Docker / K8s replicas
-  // Accepts either a prefix string or { prefix?, hydrateFromDisk? }
+  // Accepts either a prefix string or { prefix?, hydrateFromDisk?, timeoutMs? }
   storage: new RedisStorage(redis, {
     prefix: "dinou:cache:",
     hydrateFromDisk: true,
+    timeoutMs: 5000, // Per-operation I/O timeout (0 to disable; also DINOU_STORAGE_TIMEOUT_MS)
   }),
 });`,
               },
@@ -391,10 +392,10 @@ console.log("Dinou active storage adapter:", activeStorage.constructor.name);`,
 
         <Alert className="not-prose mt-4">
           <Database className="h-4 w-4 text-amber-500" />
-          <AlertTitle>What is the Redis Key Prefix &amp; Options Object?</AlertTitle>
+          <AlertTitle>Options, Fault-Tolerance Timeouts &amp; Graceful Outage Degradation</AlertTitle>
           <AlertDescription className="space-y-2 text-xs leading-relaxed">
             <p>
-              The optional second parameter in <code>new RedisStorage(redis, prefixOrOptions)</code> accepts either a namespace string (e.g. <code>&quot;dinou:prod:&quot;</code>) or a <code>RedisStorageOptions</code> object (<code>&#123; prefix?: string; hydrateFromDisk?: boolean &#125;</code>):
+              The optional second parameter in <code>new RedisStorage(redis, prefixOrOptions)</code> accepts either a namespace string (e.g. <code>&quot;dinou:prod:&quot;</code>) or a <code>RedisStorageOptions</code> object (<code>&#123; prefix?: string; hydrateFromDisk?: boolean; timeoutMs?: number &#125;</code>). Both <code>CloudflareKVStorage</code> and <code>DenoKVStorage</code> also accept <code>&#123; hydrateFromDisk?: boolean; timeoutMs?: number &#125;</code>:
             </p>
             <ul className="list-disc pl-4 space-y-1">
               <li>
@@ -405,6 +406,9 @@ console.log("Dinou active storage adapter:", activeStorage.constructor.name);`,
               </li>
               <li>
                 <strong>Disk Hydration (<code>hydrateFromDisk</code>):</strong> Defaults to <code>true</code> so cold pods lazily hydrate pre-rendered build-time <code>.dinou/dist2</code> artifacts on first read while honoring cluster tombstones. Set <code>hydrateFromDisk: false</code> if you want strict Redis-only reads.
+              </li>
+              <li>
+                <strong>Bounded I/O Timeouts &amp; Live-SSR Fallback (<code>timeoutMs</code>):</strong> All remote adapters enforce a bounded per-operation timeout (default <code>5000</code> ms, overridable via <code>DINOU_STORAGE_TIMEOUT_MS</code>, or <code>0</code> to disable) with request-scoped short-circuiting so a stalled socket never amplifies latency across multiple cache reads on the same request. If Redis or Edge KV experiences <code>ECONNREFUSED</code>, <code>503</code>, or a network stall, Dinou degrades cleanly to live <code>200 OK</code> SSR/RSC/Slot rendering without <code>500</code> errors, leaked SWR locks, or poisoned tombstones/tag indexes—and probes fresh automatically on the next request once storage recovers.
               </li>
             </ul>
           </AlertDescription>

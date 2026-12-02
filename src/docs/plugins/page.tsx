@@ -34,7 +34,8 @@ const tocItems = [
   { id: "asset-extensions-option", title: "3.5 Custom Static Asset Extensions (assetExtensions)", level: 3 },
   { id: "storage-option", title: "3.6 Storage Adapter (storage)", level: 3 },
   { id: "setup-files-option", title: "3.7 Universal Setup Files (setupFiles)", level: 3 },
-  { id: "plugins-option", title: "3.8 Plugins Array (plugins)", level: 3 },
+  { id: "security-option", title: "3.8 Security & HTTP Hardening (security)", level: 3 },
+  { id: "plugins-option", title: "3.9 Plugins Array (plugins)", level: 3 },
   { id: "plugin-architecture", title: "4. Dinou Plugin Architecture", level: 2 },
   { id: "configure-server", title: "5. Low-Level Node Hook: configureServer", level: 2 },
   { id: "configure-server-context", title: "5.1 Context Parameters: server, isDev, use", level: 3 },
@@ -46,6 +47,7 @@ const tocItems = [
   { id: "pattern-context", title: "6.3 Pattern 2: Middleware, Response Headers & Context Mutation", level: 3 },
   { id: "context-server-functions", title: "6.4 Context Sharing with Server Functions", level: 3 },
   { id: "ssg-vs-runtime", title: "6.5 Build-Time SSG vs. Runtime Cached Pages", level: 3 },
+  { id: "csp-nonce", title: "6.6 Deep Dive: Strict CSP & Per-Request Nonce", level: 3 },
   { id: "execution-timeline", title: "7. Deep Dive: Execution Points (configureServer vs. onRequest)", level: 2 },
   { id: "universal-setup-files", title: "8. Compile-Time Setup Files (setupFiles)", level: 2 },
   { id: "setup-hierarchy", title: "8.1 Resolution & Precedence Hierarchy", level: 3 },
@@ -86,7 +88,7 @@ export default function Page() {
               </h1>
             </div>
             <p className="text-xl text-muted-foreground leading-relaxed">
-              Customize your Dinou application with <code>dinou.config.ts</code>, configure project-wide defaults for Partial Prerendering (<code>ppr</code>), Incremental Static Generation (<code>allowISG</code>), the React Compiler, and custom static assets, attach low-level Node.js servers and WebSockets with <code>configureServer</code>, inject compile-time polyfills with <code>setupFiles</code>, and intercept HTTP requests across every runtime using Web Standards plugins.
+              Customize your Dinou application with <code>dinou.config.ts</code>, configure project-wide defaults for Partial Prerendering (<code>ppr</code>), Incremental Static Generation (<code>allowISG</code>), HTTP security hardening (<code>security</code>), the React Compiler, and custom static assets, attach low-level Node.js servers and WebSockets with <code>configureServer</code>, inject compile-time polyfills with <code>setupFiles</code>, and intercept HTTP requests across every runtime using Web Standards plugins.
             </p>
           </div>
 
@@ -183,6 +185,13 @@ export default defineConfig({
   // Compile-time setup scripts injected at Line 1 across all target runtimes
   setupFiles: ["@/polyfills"],
 
+  // HTTP security & Server Function hardening (reverse proxy, CSRF origins, payload limits)
+  security: {
+    trustProxy: false, // Set to true behind Nginx, Caddy, ALB, Traefik, or Cloudflare
+    // allowedOrigins: ["https://app.example.com"],
+    // maxServerFunctionBodyBytes: 1024 * 1024, // 1 MB JSON / 10 MB multipart by default
+  },
+
   // Array of Dinou plugins
   plugins: [],
 });`}
@@ -204,7 +213,7 @@ export default defineConfig({
                     <strong>Ahead-of-Time (AOT) Production Embedding:</strong> During <code>dinou build</code>, your configuration and plugins are statically bundled directly into the generated server artifacts (<code>.dinou/node/</code>, <code>.dinou/cloudflare/worker.js</code>, <code>.dinou/bun/server.js</code>, <code>.dinou/deno/main.js</code>, <code>.dinou/netlify/functions/ssr.mjs</code>, and <code>.dinou/dist1/server/</code>). Production containers (<code>npm ci --omit=dev</code>), Edge Workers, and single-file compiled binaries never require <code>esbuild</code> or raw <code>.ts</code> source files at runtime.
                   </li>
                   <li>
-                    <strong>Live Development Hot-Reload:</strong> During <code>dinou dev</code>, editing <code>dinou.config.*</code> or root <code>dinou.setup.*</code> automatically reloads plugins, re-applies <code>configureServer</code> middlewares and listeners, refreshes <code>setupFiles</code>, regenerates route types, and triggers a clean browser reload without restarting the terminal process.
+                    <strong>Live Development Hot-Reload:</strong> During <code>dinou dev</code>, editing <code>dinou.config.*</code> or root <code>dinou.setup.*</code> automatically reloads plugins, re-applies <code>configureServer</code> middlewares and listeners, refreshes <code>setupFiles</code>, regenerates route types, and triggers a clean browser reload without restarting the terminal process. If you save a temporary syntax error in <code>dinou.config.*</code> while editing, <code>dinou dev</code> logs the error clearly without crashing and recovers automatically on your next valid save.
                   </li>
                 </ul>
               </div>
@@ -214,7 +223,7 @@ export default defineConfig({
             <section id="config-options" className="mt-12 scroll-mt-20">
               <h2>3. Top-Level Configuration Options</h2>
               <p>
-                The <code>DinouConfig</code> interface provides eight top-level controls for rendering, compilation, assets, caching, and plugins:
+                The <code>DinouConfig</code> interface provides nine top-level controls for rendering, compilation, assets, caching, HTTP security, and plugins:
               </p>
 
               {/* PPR Option */}
@@ -309,7 +318,7 @@ export default defineConfig({
               <div id="asset-extensions-option" className="mt-8 space-y-3 scroll-mt-20">
                 <h3 className="text-lg font-bold">3.5 Custom Static Asset Extensions (<code>assetExtensions</code>)</h3>
                 <p>
-                  Extends Dinou&apos;s 26 built-in media and font formats with custom binary or data extensions (with or without a leading dot, such as <code>[&quot;glb&quot;, &quot;gltf&quot;, &quot;hdr&quot;, &quot;wasm&quot;]</code>). Custom extensions are emitted to <code>/assets/[name]-[8hex].[ext]</code> across RSC, SSR, Client Components, and CSS <code>url(...)</code> in all three bundlers, and Dinou automatically generates ambient TypeScript module declarations in <code>.dinou/types/routes.d.ts</code>. See <Link href="/docs/assets">Static Assets</Link>.
+                  Extends Dinou&apos;s 26 built-in media and font formats with custom binary or data extensions (with or without a leading dot, such as <code>[&quot;glb&quot;, &quot;gltf&quot;, &quot;hdr&quot;, &quot;wasm&quot;]</code>). Custom extensions are emitted to <code>/assets/[name]-[8hex].[ext]</code> across RSC, SSR, Client Components, and CSS <code>url(...)</code> in all three bundlers, and Dinou automatically generates ambient TypeScript module declarations in <code>.dinou/types/assets.d.ts</code> (referenced from <code>.dinou/types/routes.d.ts</code>). See <Link href="/docs/assets">Static Assets</Link>.
                 </p>
                 <CodeBlock
                   language="typescript"
@@ -360,9 +369,83 @@ export default defineConfig({
                 </CodeBlock>
               </div>
 
+              {/* Security Option */}
+              <div id="security-option" className="mt-8 space-y-3 scroll-mt-20">
+                <h3 className="text-lg font-bold flex items-center gap-2">
+                  <ShieldCheck className="h-5 w-5 text-emerald-500" />
+                  <span>3.8 Security &amp; HTTP Hardening (<code>security</code>)</span>
+                </h3>
+                <p>
+                  Configures Dinou&apos;s built-in HTTP security guardrails for <Link href="/docs/server-functions">Server Functions</Link> (<code>POST /____server_function____</code>), reverse-proxy host resolution, and streaming payload limits via the <code>DinouSecurityConfig</code> object. Every setting uses safe production defaults out of the box so your app is protected even with zero configuration.
+                </p>
+
+                <div className="not-prose overflow-x-auto rounded-lg border border-border my-4">
+                  <table className="w-full text-xs text-left border-collapse">
+                    <thead className="bg-muted text-muted-foreground font-semibold">
+                      <tr>
+                        <th className="p-3">Property</th>
+                        <th className="p-3">Type</th>
+                        <th className="p-3">Default</th>
+                        <th className="p-3">Purpose &amp; Environment Override</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border bg-card text-muted-foreground">
+                      <tr>
+                        <td className="p-3 font-mono font-semibold text-foreground align-top">trustProxy</td>
+                        <td className="p-3 font-mono text-[11px] align-top">boolean</td>
+                        <td className="p-3 font-mono text-[11px] align-top">false</td>
+                        <td className="p-3 align-top leading-relaxed">
+                          Controls whether Dinou honors incoming <code>X-Forwarded-Host</code> headers during Server Function CSRF <code>Origin</code> validation. Keep <code>false</code> when exposed directly to the internet (so attackers cannot spoof <code>X-Forwarded-Host</code>); enable it when running behind a trusted reverse proxy (Nginx, Caddy, Traefik, AWS ALB, Railway, Cloudflare) that overwrites the header. Also configurable via <code>DINOU_TRUST_PROXY=true</code>.
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="p-3 font-mono font-semibold text-foreground align-top">allowedOrigins</td>
+                        <td className="p-3 font-mono text-[11px] align-top">string[]</td>
+                        <td className="p-3 font-mono text-[11px] align-top">[]</td>
+                        <td className="p-3 align-top leading-relaxed">
+                          Additional trusted origins or hostnames (e.g. <code>[&quot;https://app.example.com&quot;, &quot;admin.example.com&quot;]</code>) explicitly allowed to invoke Server Functions in production alongside the request&apos;s own <code>Host</code>. Matched case-insensitively against exact parsed <code>Origin</code> / host values—never via prefix matching.
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="p-3 font-mono font-semibold text-foreground align-top">maxServerFunctionBodyBytes</td>
+                        <td className="p-3 font-mono text-[11px] align-top">number</td>
+                        <td className="p-3 font-mono text-[11px] align-top">1 MB JSON / 10 MB multipart</td>
+                        <td className="p-3 align-top leading-relaxed">
+                          Streaming byte cap enforced on incoming Server Function request bodies (arguments and <code>FormData</code> uploads) before buffering completes. Oversized requests abort early and return <code>413 Payload Too Large</code>, protecting container memory against DoS payloads. Does not limit outgoing responses. Also configurable via <code>DINOU_MAX_SERVER_FUNCTION_BODY_BYTES</code>.
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <CodeBlock
+                  language="typescript"
+                  containerClassName="w-full overflow-hidden rounded-lg"
+                >
+{`// dinou.config.ts
+import { defineConfig } from "dinou";
+
+export default defineConfig({
+  security: {
+    // Enable when deployed behind Nginx, Caddy, ALB, Traefik, or Cloudflare
+    trustProxy: true,
+
+    // Optional: permit additional trusted subdomains/origins to call Server Functions
+    allowedOrigins: ["https://app.example.com", "https://admin.example.com"],
+
+    // Optional: raise upload ceiling to 25 MB for large multipart file forms
+    maxServerFunctionBodyBytes: 25 * 1024 * 1024,
+  },
+});`}
+                </CodeBlock>
+                <p className="text-xs text-muted-foreground">
+                  In addition to these configurable controls, Dinou automatically blocks cross-site <code>Sec-Fetch-Site: cross-site</code> Server Function calls in production, sanitizes all redirect destinations against open redirects, redacts uncaught Server Function errors in production (unless explicitly marked with <code>err.expose = true</code> or <code>err.digest</code>), and blocks double-encoded path traversal and symlink escapes. See <Link href="/docs/server-functions">Server Functions</Link> and <Link href="/docs/env-vars">Environment Variables</Link>.
+                </p>
+              </div>
+
               {/* Plugins Option */}
               <div id="plugins-option" className="mt-8 space-y-3 scroll-mt-20">
-                <h3 className="text-lg font-bold">3.8 Plugins Array (<code>plugins</code>)</h3>
+                <h3 className="text-lg font-bold">3.9 Plugins Array (<code>plugins</code>)</h3>
                 <p>
                   An ordered array of <code>DinouPlugin</code> objects executed sequentially during server bootstrap (<code>configureServer</code>) and on every runtime HTTP request (<code>onRequest</code>).
                 </p>
@@ -482,7 +565,7 @@ export default defineConfig({
                 </p>
                 <ul>
                   <li>
-                    <strong>Call <code>next()</code> (sync or async):</strong> Hand off control to the next middleware in line and ultimately to Dinou&apos;s static asset server, <code>onRequest</code> plugins, and React SSR engine.
+                    <strong>Call <code>next()</code> (sync or async):</strong> Hand off control to the next middleware in line and ultimately to Dinou&apos;s static asset server, <code>onRequest</code> plugins, and React SSR engine. Any response headers and <code>Set-Cookie</code> headers already staged on <code>res</code> by an Express/Connect middleware (such as session or CSRF cookie middleware) are automatically preserved and merged with Dinou&apos;s own outgoing cookies rather than overwritten. Compression middlewares (such as Express <code>compression()</code> or <code>zlib</code> <code>gzip</code>/<code>brotli</code>) also stream cleanly: Dinou preserves <code>Content-Encoding</code> and <code>Vary: Accept-Encoding</code>, omits conflicting uncompressed <code>Content-Length</code>, and flushes every chunk via <code>res.flush()</code> so <code>&lt;Suspense&gt;</code> and Pure PPR static shells stream immediately without buffering.
                   </li>
                   <li>
                     <strong>Call <code>next(err)</code>:</strong> Abort the middleware chain and propagate a <code>500 Internal Server Error</code> response.
@@ -599,6 +682,9 @@ export default defineConfig({
   /** Platform runtime context (e.g. ctx.waitUntil for background tasks) */
   ctx?: { waitUntil(promise: Promise<any>): void };
 
+  /** Per-request CSP nonce (explicitly set or auto-extracted from Content-Security-Policy / x-nonce) */
+  cspNonce?: string;
+
   /** Custom state attached by plugins (context.user, context.tenant, etc.) */
   [key: string]: any;
 }`}
@@ -650,6 +736,13 @@ export default defineConfig({
                         </td>
                       </tr>
                       <tr>
+                        <td className="p-3 font-mono font-semibold text-foreground">context.cspNonce</td>
+                        <td className="p-3 font-mono text-[11px]">string | undefined</td>
+                        <td className="p-3">
+                          Per-request cryptographic CSP nonce. Automatically resolved from <code>context.cspNonce</code>, a <code>&apos;nonce-...&apos;</code> directive in <code>Content-Security-Policy</code>, or an incoming <code>x-nonce</code> header; stamped onto every HTML <code>&lt;script&gt;</code> tag on delivery and readable via <code>getContext().cspNonce</code>. See <a href="#csp-nonce" className="text-blue-500 hover:underline">6.6 Strict CSP &amp; Nonce</a>.
+                        </td>
+                      </tr>
+                      <tr>
                         <td className="p-3 font-mono font-semibold text-foreground">context[key]</td>
                         <td className="p-3 font-mono text-[11px]">any</td>
                         <td className="p-3">
@@ -690,6 +783,9 @@ export const apiAndGuardPlugin: DinouPlugin = {
                 </CodeBlock>
                 <p className="text-xs text-muted-foreground">
                   <strong>Automatic RSC Redirect Translation:</strong> When an unauthenticated user clicks <code>&lt;Link href=&quot;/dashboard&quot;&gt;</code>, the browser fetches <code>/____rsc_page____/dashboard</code>. Dinou normalizes <code>context.req.path</code> to <code>&quot;/dashboard&quot;</code> and automatically converts any <code>3xx</code> <code>Response.redirect(...)</code> (or <code>context.res.redirect(...)</code>) into an <code>x-rsc-redirect</code> instruction (preserving any <code>Set-Cookie</code> headers) so the client router navigates cleanly without feeding HTML into the React Flight parser.
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  <strong>Streaming &amp; SSE Disconnect Cleanup (<code>request.signal</code>):</strong> You can also return streaming responses such as Server-Sent Events (<code>Content-Type: text/event-stream</code>) directly from <code>onRequest</code>. Across every runtime—including Node.js—Dinou propagates premature client disconnects to both <code>request.signal</code> (firing <code>&quot;abort&quot;</code>) and <code>ReadableStream.cancel()</code> so background timers and upstream subscriptions clean up immediately without leaking memory.
                 </p>
               </div>
 
@@ -772,6 +868,204 @@ export async function updateProfile(formData: FormData) {
                     <strong>At Runtime (<code>dinou start</code> / Edge / Serverless):</strong> <code>onRequest</code> <strong>always executes on every incoming HTTP request before serving both dynamic pages and pre-rendered/cached SSG, ISR, and PPR pages</strong>. A statically pre-rendered page can still be protected by a runtime cookie/JWT guard or enriched with custom security headers in <code>onRequest</code>. (In pure serverless static exports generated via <code>dinou export-static</code>, no Dinou runtime server exists, so host-level rules handle routing.)
                   </li>
                 </ul>
+              </div>
+
+              {/* Deep Dive: Strict CSP & Per-Request Nonce */}
+              <div id="csp-nonce" className="mt-10 scroll-mt-20">
+                <div className="rounded-xl border border-emerald-500/25 bg-emerald-50/25 dark:bg-emerald-950/20 p-6 not-prose space-y-6">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
+                      <ShieldCheck className="h-6 w-6" />
+                    </div>
+                    <div>
+                      <h3 className="text-lg font-bold text-foreground m-0">
+                        6.6 Deep Dive: Strict CSP &amp; Per-Request <code>nonce</code>
+                      </h3>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        Strong XSS protection without <code>&apos;unsafe-inline&apos;</code>—even on cached SSG, ISR, and PPR pages.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Why it matters + How Dinou solves it */}
+                  <div className="space-y-2.5 text-xs text-muted-foreground leading-relaxed">
+                    <p>
+                      <strong className="text-foreground">What problem does a CSP nonce solve?</strong> A strict <strong>Content Security Policy (CSP)</strong> protects users against XSS attacks by telling the browser to execute <em>only</em> <code>&lt;script&gt;</code> tags that carry a fresh, single-use random token (a <code>nonce</code>) matching the response&apos;s <code>Content-Security-Policy</code> header. That way, even if an attacker injects a rogue <code>&lt;script&gt;</code> tag into the page, the browser refuses to run it.
+                    </p>
+                    <p>
+                      <strong className="text-foreground">Why static caching normally breaks it—and how Dinou solves it:</strong> Because every HTTP request needs a <em>different</em> random nonce, you cannot bake a single nonce into a shared static HTML file. Dinou solves this natively across <strong>all runtimes</strong> (Node.js, Cloudflare Workers, Deno, Bun, and Netlify): pre-rendered SSG, ISR, and PPR shells in <code>.dinou/dist2</code>, Redis, or Edge KV remain <strong>100% nonce-free and shareable</strong>, while Dinou&apos;s zero-buffering streaming HTML rewriter stamps <code>nonce=&quot;...&quot;</code> onto every opening <code>&lt;script&gt;</code> tag (React bootstrap modules, import maps, inline RSC payloads, PPR resume &amp; dynamic hole scripts) <strong>strictly at HTTP delivery time</strong>—skipping HTML comments, script bodies, and tags that already carry a <code>nonce</code>, with zero overhead on requests that do not use CSP nonces.
+                    </p>
+                  </div>
+
+                  {/* Setting the Nonce: 3 Ways (Priority Order) */}
+                  <div className="space-y-2.5">
+                    <h4 className="text-sm font-semibold text-foreground m-0">
+                      1. How to Set the Nonce (3 Supported Ways, in Priority Order)
+                    </h4>
+                    <div className="overflow-x-auto rounded-lg border border-border bg-card">
+                      <table className="w-full text-xs text-left">
+                        <thead className="bg-muted text-muted-foreground font-semibold">
+                          <tr>
+                            <th className="p-3 w-16">Priority</th>
+                            <th className="p-3 w-52">Method</th>
+                            <th className="p-3">How It Works &amp; When to Use It</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border text-muted-foreground">
+                          <tr>
+                            <td className="p-3 font-mono font-semibold text-foreground align-top">1st</td>
+                            <td className="p-3 font-mono font-semibold text-blue-600 dark:text-blue-400 align-top">
+                              context.cspNonce = nonce
+                            </td>
+                            <td className="p-3 align-top leading-relaxed">
+                              <strong>Explicit assignment in <code>onRequest</code>.</strong> Useful when your <code>Content-Security-Policy</code> header is added later (e.g. by another middleware or reverse proxy) or when you want to force a specific nonce value with top priority.
+                            </td>
+                          </tr>
+                          <tr className="bg-emerald-500/5">
+                            <td className="p-3 font-mono font-semibold text-emerald-700 dark:text-emerald-400 align-top">2nd<br /><span className="text-[10px] font-sans font-semibold uppercase">Recommended</span></td>
+                            <td className="p-3 font-mono font-semibold text-emerald-700 dark:text-emerald-400 align-top">
+                              Content-Security-Policy header
+                            </td>
+                            <td className="p-3 align-top leading-relaxed">
+                              <strong>One-shot setup in <code>onRequest</code> via <code>context.res.setHeader(&quot;Content-Security-Policy&quot;, ...)</code></strong> (or <code>Content-Security-Policy-Report-Only</code>). Since the browser already requires this HTTP header to enforce CSP, setting it once does everything: Dinou automatically extracts <code>&apos;nonce-...&apos;</code> following W3C CSP3 precedence (<code>script-src-elem</code> &rarr; <code>script-src</code> &rarr; <code>default-src</code>), populates <code>getContext().cspNonce</code>, and stamps every HTML <code>&lt;script&gt;</code> tag on delivery.
+                            </td>
+                          </tr>
+                          <tr>
+                            <td className="p-3 font-mono font-semibold text-foreground align-top">3rd</td>
+                            <td className="p-3 font-mono font-semibold text-purple-600 dark:text-purple-400 align-top">
+                              x-nonce request header
+                            </td>
+                            <td className="p-3 align-top leading-relaxed">
+                              <strong>Zero-plugin proxy / CDN mode.</strong> If an upstream proxy (Nginx, Caddy, Cloudflare) already generates the per-request nonce and injects the CSP header, simply forward it as <code>x-nonce</code>—Dinou picks it up automatically with zero plugin code.
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground leading-relaxed">
+                      All resolved nonces are validated strictly before injection so malformed or untrusted characters can never break out of an HTML attribute.
+                    </p>
+                  </div>
+
+                  {/* Reading getContext().cspNonce: Do you even need to? */}
+                  <div className="space-y-2.5">
+                    <h4 className="text-sm font-semibold text-foreground m-0">
+                      2. Reading <code>getContext().cspNonce</code>: When Do You Actually Need It?
+                    </h4>
+                    <div className="grid gap-4 md:grid-cols-2 text-xs">
+                      <div className="p-4 rounded-lg border bg-background/80 space-y-1.5">
+                        <div className="font-semibold text-emerald-700 dark:text-emerald-400">
+                          For HTML &lt;script&gt; tags: Usually NOT needed!
+                        </div>
+                        <p className="text-muted-foreground leading-relaxed">
+                          Dinou&apos;s delivery-time HTML rewriter automatically stamps <code>nonce=&quot;...&quot;</code> onto <strong>every</strong> <code>&lt;script&gt;</code> tag in the response—including React/Dinou runtime scripts <em>and</em> any <code>&lt;script&gt;</code> tags you render yourself in JSX (if a tag already has <code>nonce=...</code>, Dinou leaves it untouched without duplicating).
+                        </p>
+                      </div>
+                      <div className="p-4 rounded-lg border bg-background/80 space-y-1.5">
+                        <div className="font-semibold text-blue-700 dark:text-blue-400">
+                          When reading getContext().cspNonce IS useful
+                        </div>
+                        <ul className="list-disc pl-4 space-y-1 text-muted-foreground leading-relaxed">
+                          <li>
+                            <strong>Inline <code>&lt;style nonce=&#123;cspNonce&#125;&gt;</code> or CSS-in-JS:</strong> Dinou&apos;s automatic rewriter stamps <code>&lt;script&gt;</code> tags, not <code>&lt;style&gt;</code> tags.
+                          </li>
+                          <li>
+                            <strong>Dynamic client loaders:</strong> Pass <code>cspNonce</code> as a prop from a Server Component to a Client Component or third-party SDK that creates scripts/styles dynamically at runtime.
+                          </li>
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Static / PPR Shell Caution */}
+                  <div className="p-3.5 rounded-lg border border-amber-500/30 bg-amber-50/60 dark:bg-amber-950/30 text-xs text-muted-foreground leading-relaxed">
+                    <strong className="text-amber-700 dark:text-amber-300">Important for Cached Static, ISR &amp; PPR Shells:</strong>{" "}
+                    Never expect <code>getContext().cspNonce</code> to vary inside a cached static shell—static shells are rendered once and shared across all visitors. For <code>&lt;script&gt;</code> tags inside static/ISR/PPR shells, rely on Dinou&apos;s automatic delivery-time stamping. Only read <code>getContext().cspNonce</code> inside <strong>Dynamic SSR</strong> routes (<code>revalidate = 0</code>) or inside a <strong><code>&lt;Suspense&gt;</code> PPR dynamic hole</strong> (where code executes per request).
+                  </div>
+
+                  {/* Practical Code Tabs */}
+                  <div className="space-y-2">
+                    <h4 className="text-sm font-semibold text-foreground m-0">
+                      3. Complete Implementation Examples
+                    </h4>
+                    <TabbedCodeBlock
+                      containerClassName="w-full overflow-hidden rounded-lg"
+                      tabs={[
+                        {
+                          id: "csp-plugin",
+                          label: "Recommended: CSP Header in onRequest",
+                          language: "typescript",
+                          code: `// src/plugins/strict-csp.ts
+import type { DinouPlugin } from "dinou";
+
+function generateNonce(): string {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return btoa(String.fromCharCode(...bytes));
+}
+
+export function strictCspPlugin(): DinouPlugin {
+  return {
+    name: "strict-csp",
+    onRequest(_request, context) {
+      const nonce = generateNonce();
+      const csp = [
+        "default-src 'self'",
+        \`script-src 'self' 'nonce-\${nonce}' 'strict-dynamic'\`,
+        "style-src 'self' 'unsafe-inline'",
+        "object-src 'none'",
+        "base-uri 'self'",
+      ].join("; ");
+
+      // One line does it all: sends the CSP header to the browser, populates
+      // getContext().cspNonce automatically, and stamps every <script> tag on delivery!
+      context.res.setHeader("Content-Security-Policy", csp);
+    },
+  };
+}`,
+                        },
+                        {
+                          id: "csp-explicit",
+                          label: "Explicit context.cspNonce / Proxy x-nonce",
+                          language: "typescript",
+                          code: `// Option B: Explicit assignment when CSP headers are set elsewhere (e.g. proxy or later middleware)
+import type { DinouPlugin } from "dinou";
+
+export const explicitNoncePlugin: DinouPlugin = {
+  name: "explicit-csp-nonce",
+  onRequest(request, context) {
+    // Takes highest precedence (overrides CSP header extraction & x-nonce)
+    context.cspNonce = request.headers.get("x-edge-nonce") ?? undefined;
+  },
+};
+
+// Option C: Upstream proxy (Nginx / Cloudflare / Caddy) already sets:
+//   - Response header: Content-Security-Policy: script-src 'nonce-<VALUE>' 'strict-dynamic'
+//   - Forwarded request header to Dinou: x-nonce: <VALUE>
+// -> Zero plugin code needed! Dinou automatically reads x-nonce and stamps all <script> tags.`,
+                        },
+                        {
+                          id: "csp-consume",
+                          label: "Reading getContext().cspNonce (<style> / Dynamic Hole)",
+                          language: "tsx",
+                          code: `// Use inside a Dynamic SSR route (revalidate = 0) or a <Suspense> PPR dynamic hole
+// (for ordinary <script> tags in static shells, Dinou stamps them automatically—no read needed!)
+import { getContext } from "dinou";
+
+export async function ThemeNonceStyle({ css }: { css: string }) {
+  const { cspNonce } = getContext();
+
+  return (
+    // Useful for <style> tags (auto-stamping covers <script>, not <style>)
+    // or passing cspNonce as a prop to a Client Component / CSS-in-JS provider
+    <style nonce={cspNonce} dangerouslySetInnerHTML={{ __html: css }} />
+  );
+}`,
+                        },
+                      ]}
+                    />
+                  </div>
+                </div>
               </div>
             </section>
 

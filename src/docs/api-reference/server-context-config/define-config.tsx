@@ -98,7 +98,15 @@ export function DefineConfigSection() {
                 <td className="p-3 font-mono text-[11px] text-foreground align-top">string[]</td>
                 <td className="p-3 font-mono text-[11px] text-muted-foreground align-top">[]</td>
                 <td className="p-3 align-top leading-relaxed">
-                  Additional file extensions (with or without leading dot, e.g. <code>[&quot;glb&quot;, &quot;hdr&quot;, &quot;wasm&quot;, &quot;pdf&quot;]</code>) beyond Dinou&apos;s 26 built-in media/font formats recognized as static binary imports across Server Components, Client Components, and CSS <code>url(...)</code>. Automatically content-hashed into <code>/assets/[name]-[hash].[ext]</code> across Esbuild, Rollup, and Webpack with ambient <code>declare module &quot;*.&lt;ext&gt;&quot;</code> declarations emitted in <code>.dinou/types/routes.d.ts</code>.
+                  Additional file extensions (with or without leading dot, e.g. <code>[&quot;glb&quot;, &quot;hdr&quot;, &quot;wasm&quot;, &quot;pdf&quot;]</code>) beyond Dinou&apos;s 26 built-in media/font formats recognized as static binary imports across Server Components, Client Components, and CSS <code>url(...)</code>. Automatically content-hashed into <code>/assets/[name]-[hash].[ext]</code> across Esbuild, Rollup, and Webpack with ambient <code>declare module &quot;*.&lt;ext&gt;&quot;</code> declarations emitted in <code>.dinou/types/assets.d.ts</code> (referenced from <code>.dinou/types/routes.d.ts</code>).
+                </td>
+              </tr>
+              <tr>
+                <td className="p-3 font-mono font-semibold text-primary align-top">security</td>
+                <td className="p-3 font-mono text-[11px] text-foreground align-top">DinouSecurityConfig</td>
+                <td className="p-3 font-mono text-[11px] text-muted-foreground align-top">&#123; trustProxy: false &#125;</td>
+                <td className="p-3 align-top leading-relaxed">
+                  HTTP security and Server Function hardening controls: <code>trustProxy</code> (opt-in to trust <code>X-Forwarded-Host</code> behind reverse proxies; also <code>DINOU_TRUST_PROXY=true</code>), <code>allowedOrigins</code> (extra origins/hosts permitted to call Server Functions), and <code>maxServerFunctionBodyBytes</code> (streaming body limit returning <code>413 Payload Too Large</code>; defaults to <code>1 MB</code> JSON / <code>10 MB</code> multipart; also <code>DINOU_MAX_SERVER_FUNCTION_BODY_BYTES</code>).
                 </td>
               </tr>
               <tr>
@@ -160,6 +168,11 @@ export default defineConfig({
   allowISG: true,
   assetExtensions: ["glb", "hdr", "wasm"],
   setupFiles: ["@/setup/polyfills"],
+  security: {
+    trustProxy: true,
+    allowedOrigins: ["https://app.example.com"],
+    maxServerFunctionBodyBytes: 10 * 1024 * 1024,
+  },
   plugins: [apiAuthPlugin],
 });`,
               },

@@ -17,20 +17,23 @@ export function ErrorPropsSection() {
         </span>
       </div>
       <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-        Official TypeScript interface for typing React Error Boundary components (<code>error.tsx</code>), constrained by <code>DinouErrorPattern</code> (covering page routes, intermediate folders, and parallel <code>@slot/error.tsx</code> boundaries). In addition to cumulative inferred <code>params: ErrorParams&lt;T&gt;</code>, it strictly types the caught <code>error: Error</code>.
+        Official TypeScript interface for typing React Error Boundary components (<code>error.tsx</code>), constrained by <code>DinouErrorPattern</code> (covering page routes, intermediate folders, and parallel <code>@slot/error.tsx</code> boundaries). In addition to cumulative inferred <code>params: ErrorParams&lt;T&gt;</code>, it types <code>error: Error &amp; &#123; digest?: string &#125;</code> (preserving intentional <code>digest</code> values safely across SSR and hydration while redacting untrusted messages in production) and the optional <code>reset?: () =&gt; void</code> recovery callback automatically injected into <code>&quot;use client&quot;</code> error boundaries.
       </p>
 
       <CodeBlock
         language="tsx"
         containerClassName="w-full overflow-hidden rounded-lg my-3"
       >
-        {`import type { ErrorProps } from "dinou";
+        {`"use client";
+import type { ErrorProps } from "dinou";
 
-export default function DashboardError({ error, params }: ErrorProps<"/dashboard/[teamId]">) {
+export default function DashboardError({ error, params, reset }: ErrorProps<"/dashboard/[teamId]">) {
   return (
     <div>
       <h2>Failed to load team {params.teamId}</h2>
       <p>{error.message}</p>
+      {error.digest && <p>Reference: {error.digest}</p>}
+      {reset && <button onClick={reset}>Retry</button>}
     </div>
   );
 }`}

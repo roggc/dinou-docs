@@ -269,7 +269,10 @@ export interface RouteSegmentConfig<
   ppr?: boolean | (() => boolean | Promise<boolean>);
 
   // Cache & revalidation strategy (< 1 = Dynamic SSR, >= 1 = ISR, false = Static)
-  revalidate?: number | false | (() => number | false | Promise<number | false>);
+  revalidate?:
+    | number
+    | false
+    | ((params: TParams) => number | false | Promise<number | false>);
 
   // Cache tags for on-demand invalidation via revalidateTag(tag)
   getCacheTags?: string[] | ((params?: TParams) => string[] | Promise<string[]>);
@@ -2135,9 +2138,9 @@ export const allowISG: PageFunctions["allowISG"] = true; // New posts under "alp
               <p className="mt-4">
                 The <code>revalidate</code> export is Dinou&apos;s{" "}
                 <strong>single source of truth</strong> for segment caching and
-                rendering behavior in both <code>page_functions.ts</code> and{" "}
-                <code>layout_functions.ts</code> (where layouts and child pages
-                maintain independent cache timers). It is measured in{" "}
+                rendering behavior across <strong>both the server and the browser&apos;s Client Router Cache</strong>{" "}
+                in <code>page_functions.ts</code> and <code>layout_functions.ts</code>{" "}
+                (where layouts and child pages maintain independent cache timers). It is measured in{" "}
                 <strong>seconds (s)</strong>.
               </p>
 
@@ -2153,8 +2156,11 @@ export const allowISG: PageFunctions["allowISG"] = true; // New posts under "alp
                     </span>
                     <p className="text-muted-foreground mt-1">
                       <strong>Dynamic SSR:</strong> Escapes static generation
-                      (which is the default). The page is rendered dynamically on
-                      every incoming request with live database reads.
+                      (which is the default). The route renders dynamically on
+                      every incoming HTTP request and automatically refreshes on
+                      every forward <code>&lt;Link&gt;</code> / <code>router.push()</code>{" "}
+                      re-visit (no <code>&lt;Link fresh&gt;</code> needed), while browser
+                      Back/Forward remains instant.
                     </p>
                   </div>
 
@@ -2164,9 +2170,11 @@ export const allowISG: PageFunctions["allowISG"] = true; // New posts under "alp
                     </span>
                     <p className="text-muted-foreground mt-1">
                       <strong>Incremental Static Regeneration (ISR):</strong>{" "}
-                      The pre-rendered HTML/RSC payload is served from static cache
-                      and re-evaluated in the background at most once every <code>N</code>{" "}
-                      seconds (stale-while-revalidate).
+                      Cached on both the server and the browser&apos;s Client Router Cache
+                      for <code>N</code> seconds. Within the window, visits resolve instantly;
+                      once <code>N</code> seconds pass, forward <code>&lt;Link&gt;</code> clicks
+                      automatically expire the client cache entry and the server re-evaluates in
+                      the background (stale-while-revalidate).
                     </p>
                   </div>
 
@@ -2176,11 +2184,11 @@ export const allowISG: PageFunctions["allowISG"] = true; // New posts under "alp
                     </span>
                     <p className="text-muted-foreground mt-1">
                       <strong>Pure Static (SSG):</strong> Pre-rendered at build
-                      time and cached indefinitely until explicit on-demand
+                      time and cached indefinitely on server and client until explicit on-demand
                       invalidation via <code>revalidatePage()</code>,{" "}
                       <code>revalidateLayout()</code>,{" "}
                       <code>revalidatePath()</code>, or{" "}
-                      <code>revalidateTag()</code>.
+                      <code>revalidateTag()</code> (or client LRU eviction / <code>&lt;Link fresh&gt;</code>).
                     </p>
                   </div>
                 </div>
@@ -2188,31 +2196,85 @@ export const allowISG: PageFunctions["allowISG"] = true; // New posts under "alp
 
               <div className="space-y-4">
                 <p className="font-semibold text-sm text-muted-foreground">
-                  Type-Safe Examples: Constant or Function Declaration
+                  Type-Safe Examples: Constant, 0-Arg Function, or Per-Param <code>revalidate(params)</code>
                 </p>
-                <CodeBlock
-                  language="typescript"
-                  containerClassName="w-full overflow-hidden rounded-lg"
-                >
-{`// src/posts/[id]/page_functions.ts
-import type { PageFunctions } from "dinou";
+                <div className="not-prose">
+                  <TabbedCodeBlock
+                    defaultTab="dynamic-ssr"
+                    tabs={[
+                      {
+                        id: "dynamic-ssr",
+                        label: "Dynamic SSR (0)",
+                        language: "typescript",
+                        code: `// src/cart/page_functions.ts
+import type { PageFunctions } from "./dinou";
+
+// Force Dynamic SSR on every request (< 1 or 0; replaces legacy 'dynamic' export).
+// Bypasses static storage cache and sends Cache-Control: no-store headers.
+export const revalidate: PageFunctions["revalidate"] = 0;`,
+                      },
+                      {
+                        id: "isr-seconds",
+                        label: "ISR (60s)",
+                        language: "typescript",
+                        code: `// src/blog/page_functions.ts
+import type { PageFunctions } from "./dinou";
+
+// Incremental Static Regeneration: serves cached HTML/RSC immediately and
+// regenerates in the background at most once every 60 seconds (stale-while-revalidate).
+export const revalidate: PageFunctions["revalidate"] = 60;`,
+                      },
+                      {
+                        id: "pure-static",
+                        label: "Pure Static (false)",
+                        language: "typescript",
+                        code: `// src/about/page_functions.ts
+import type { PageFunctions } from "./dinou";
+
+// Pure Static (SSG): pre-rendered and cached indefinitely until explicitly purged
+// via revalidatePage(), revalidateLayout(), revalidatePath(), or revalidateTag().
+export const revalidate: PageFunctions["revalidate"] = false;`,
+                      },
+                      {
+                        id: "zero-arg-fn",
+                        label: "0-Arg Function",
+                        language: "typescript",
+                        code: `// src/pricing/page_functions.ts
+import type { PageFunctions } from "./dinou";
+
+// Zero-argument sync/async function: evaluated eagerly before getStaticPaths expansion.
+// Ideal for switching strategy based on environment variables or global feature flags.
+export const revalidate: PageFunctions["revalidate"] = async () => {
+  if (process.env.PREVIEW_MODE === "true") {
+    return 0; // Live Dynamic SSR in preview environments
+  }
+  return 600; // 10-minute ISR in production
+};`,
+                      },
+                      {
+                        id: "per-param-fn",
+                        label: "Per-Param (params)",
+                        language: "typescript",
+                        code: `// src/posts/[id]/page_functions.ts
+import type { PageFunctions } from "./dinou";
 import { getArticleStatus } from "@/lib/articles";
 
-// 1. Force Dynamic SSR on every request (< 1 or 0, replaces legacy 'dynamic' export)
-export const revalidate: PageFunctions["revalidate"] = 0;
+// Parameterized sync/async function: evaluated per concrete route path/request.
+// params.id is strictly typed as string via route-contextual "./dinou".
+export const revalidate: PageFunctions["revalidate"] = async (params) => {
+  // Opt a single high-churn slug into live Dynamic SSR
+  if (params.id === "live-feed") {
+    return 0;
+  }
 
-// 2. Incremental Static Regeneration (re-evaluates every 60 seconds)
-// export const revalidate: PageFunctions["revalidate"] = 60;
-
-// 3. Pure Static (SSG): Cached indefinitely until on-demand invalidation
-// export const revalidate: PageFunctions["revalidate"] = false;
-
-// 4. Type-safe async function: adjust TTL dynamically based on content volatility
-// export const revalidate: PageFunctions["revalidate"] = async () => {
-//   const status = await getArticleStatus();
-//   return status.isBreakingNews ? 15 : 3600; // 15s for breaking news, 1h for standard stories
-// };`}
-                </CodeBlock>
+  // Choose ISR TTL dynamically per entity (15s for breaking news, 1h for standard stories)
+  const status = await getArticleStatus(params.id);
+  return status.isBreakingNews ? 15 : 3600;
+};`,
+                      },
+                    ]}
+                  />
+                </div>
               </div>
 
               <Alert className="not-prose mt-4">

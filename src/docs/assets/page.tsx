@@ -119,7 +119,7 @@ export default function Page() {
                     </div>
                   </CardHeader>
                   <CardContent className="text-xs text-muted-foreground">
-                    Built-in ambient declarations in <code>dinou/env</code> plus auto-generated types for custom <code>assetExtensions</code> in <code>.dinou/types/routes.d.ts</code>.
+                    Built-in ambient declarations in <code>dinou/env</code> plus auto-generated types for custom <code>assetExtensions</code> in <code>.dinou/types/assets.d.ts</code>.
                   </CardContent>
                 </Card>
               </div>
@@ -461,7 +461,7 @@ export default defineConfig({
                   <strong>All 3 bundlers &amp; all 5 runtimes</strong> (Esbuild, Rollup, Webpack, Node.js, Bun, Deno, Cloudflare Workers, and Netlify) automatically fingerprint and emit imports matching those extensions into <code>/assets/[name]-[hash].[ext]</code>.
                 </li>
                 <li>
-                  <strong>Automatic TypeScript Ambient Types:</strong> Running <code>npx dinou typegen</code> (or starting <code>dinou dev</code> / <code>dinou build</code>) automatically generates <code>declare module &quot;*.glb&quot;</code> declarations inside <code>.dinou/types/routes.d.ts</code>—no manual <code>.d.ts</code> boilerplate required.
+                  <strong>Automatic TypeScript Ambient Types:</strong> Running <code>npx dinou typegen</code> (or starting <code>dinou dev</code> / <code>dinou build</code>) automatically generates <code>declare module &quot;*.glb&quot;</code> declarations inside <code>.dinou/types/assets.d.ts</code> (referenced from <code>.dinou/types/routes.d.ts</code> and pruned automatically when no custom extensions are configured)—no manual <code>.d.ts</code> boilerplate required.
                 </li>
               </ul>
               <p className="text-xs text-muted-foreground mt-2">

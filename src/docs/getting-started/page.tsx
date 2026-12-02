@@ -281,7 +281,7 @@ export default function RootLayout({ children }: LayoutProps) {
 │   ├── page.tsx               # Root page component (RSC)
 │   ├── layout.tsx             # Root document layout (<html/head/body>)
 │   └── globals.css            # Styles / Tailwind CSS
-├── dinou.config.ts            # Optional AOT config (ppr, allowISG, reactCompiler, assetExtensions, storage, plugins)
+├── dinou.config.ts            # Optional AOT config (ppr, allowISG, reactCompiler, assetExtensions, storage, security, plugins)
 ├── dinou-env.d.ts             # Ambient framework typings (assets, CSS & ProcessEnv)
 ├── tsconfig.json              # TypeScript / jsconfig, rootDirs & path alias configuration
 ├── package.json               # Includes "type": "module" & Dinou scripts
@@ -362,7 +362,7 @@ export default function RootLayout({ children }: LayoutProps) {
                       </CodeBlock>
                       <p className="mt-2 text-xs text-muted-foreground">
                         The <code>dinou/env</code> reference automatically declares ambient typings for all 26 built-in static asset formats
-                        (images, SVGs, audio/video, web fonts), CSS Modules (<code>*.module.css</code>), global stylesheets (<code>*.css</code>), and <code>NodeJS.ProcessEnv</code> (<code>DINOU_PUBLIC_*</code>, <code>PORT</code>, <code>HOST</code>, etc.). Custom <code>assetExtensions</code> and <code>.env*</code> keys are emitted automatically into <code>.dinou/types/routes.d.ts</code>.
+                        (images, SVGs, audio/video, web fonts), CSS Modules (<code>*.module.css</code>), global stylesheets (<code>*.css</code>), and <code>NodeJS.ProcessEnv</code> (<code>DINOU_PUBLIC_*</code>, <code>PORT</code>, <code>HOST</code>, etc.). Custom <code>assetExtensions</code> are emitted automatically into <code>.dinou/types/assets.d.ts</code> and <code>.env*</code> keys into <code>.dinou/types/routes.d.ts</code>.
                       </p>
                     </div>
                   </div>

@@ -616,7 +616,7 @@ export default function ProjectPage({
                       <td className="p-3.5 font-bold font-sans text-foreground">Static Route</td>
                       <td className="p-3.5 text-muted-foreground font-sans">No parameters</td>
                       <td className="p-3.5 text-blue-600 dark:text-blue-400">src/about/page.tsx</td>
-                      <td className="p-3.5 text-muted-foreground">Record&lt;string, never&gt;</td>
+                      <td className="p-3.5 text-muted-foreground">Record&lt;never, never&gt; <span className="font-sans text-[11px]">(rejects invalid property access with <code>TS2339</code>)</span></td>
                     </tr>
                     <tr>
                       <td className="p-3.5 font-bold font-sans text-foreground">Single Dynamic <code>[id]</code></td>
@@ -745,7 +745,7 @@ export default function BlogPost({ params }: PageProps<"/blog/[slug]">) {
                   4.2. Typed Error &amp; Not-Found Pages (ErrorProps &amp; NotFoundProps)
                 </h3>
                 <p>
-                  Error boundaries (<code>error.tsx</code> and <code>@slot/error.tsx</code>) receive <code>error: Error</code> and <code>params</code> via <code>ErrorProps&lt;T&gt;</code>, while custom 404 boundaries (<code>not_found.tsx</code>—including intermediate directory 404 boundaries without a sibling <code>page.tsx</code>) receive cumulative <code>params</code> (plus any sibling <code>page_functions.ts</code> <code>getProps</code> data) via <code>NotFoundProps&lt;T, P?&gt;</code>:
+                  Error boundaries (<code>error.tsx</code> and <code>@slot/error.tsx</code>) receive <code>error: Error &amp; &#123; digest?: string &#125;</code>, cumulative <code>params</code>, and (in <code>&quot;use client&quot;</code> boundaries) an automatically injected <code>reset?: () =&gt; void</code> recovery callback via <code>ErrorProps&lt;T&gt;</code> (evicting the failed route/layout cache and retrying cleanly while keeping cached ancestor layouts intact). Custom 404 boundaries (<code>not_found.tsx</code>—including intermediate directory 404 boundaries without a sibling <code>page.tsx</code>) receive cumulative <code>params</code> (plus any sibling <code>page_functions.ts</code> <code>getProps</code> data) via <code>NotFoundProps&lt;T, P?&gt;</code>:
                 </p>
 
                 <div className="not-prose my-4">
@@ -758,20 +758,22 @@ export default function BlogPost({ params }: PageProps<"/blog/[slug]">) {
                         language: "tsx",
                         code: `"use client";
 
-import { useRouter, type ErrorProps } from "dinou";
+import type { ErrorProps } from "dinou";
 
 export default function BlogPostError({
   params,
   error,
+  reset,
 }: ErrorProps<"/blog/[slug]">) {
-  const router = useRouter();
-
   return (
-    <div className="error-card p-6 border rounded-xl bg-destructive/10">
+    <div className="error-card p-6 border rounded-xl bg-destructive/10 space-y-2">
       <h2>Failed to load post: {params.slug}</h2>
       <p className="text-sm text-muted-foreground">{error.message}</p>
-      {/* Soft reload via Dinou client router */}
-      <button onClick={() => router.refresh()}>Try Again</button>
+      {error.digest && (
+        <p className="text-xs font-mono text-muted-foreground">Digest: {error.digest}</p>
+      )}
+      {/* Auto-injected recovery callback: evicts failed cache & retries */}
+      {reset && <button onClick={reset}>Try Again</button>}
     </div>
   );
 }`,
@@ -787,15 +789,19 @@ import { useRouter, type ErrorProps } from "dinou";
 export default function AnalyticsSlotError({
   params,
   error,
+  reset,
 }: ErrorProps<"/dashboard/[org]/@analytics">) {
   const router = useRouter();
 
   return (
-    <aside className="p-4 border rounded-lg bg-amber-500/10">
+    <aside className="p-4 border rounded-lg bg-amber-500/10 space-y-2">
       <h3>Analytics unavailable for {params.org}</h3>
       <p className="text-xs text-muted-foreground">{error.message}</p>
-      {/* Re-fetch layout & parallel slots without full browser reload */}
-      <button onClick={() => router.refresh({ layout: true })}>
+      {error.digest && (
+        <p className="text-[11px] font-mono text-muted-foreground">Ref: {error.digest}</p>
+      )}
+      {/* Retry via injected reset() or refresh layout & parallel slots */}
+      <button onClick={() => (reset ? reset() : router.refresh({ layout: true }))}>
         Retry Widget
       </button>
     </aside>
@@ -808,20 +814,22 @@ export default function AnalyticsSlotError({
                         language: "tsx",
                         code: `"use client";
 
-import { useRouter, type ErrorProps } from "dinou";
+import type { ErrorProps } from "dinou";
 
 // Catches unhandled errors thrown by any nested child route under /workspace/[org]/*
 export default function WorkspaceError({
   params,
   error,
+  reset,
 }: ErrorProps<"/workspace/[org]">) {
-  const router = useRouter();
-
   return (
-    <div className="p-6 border rounded-xl bg-destructive/10">
+    <div className="p-6 border rounded-xl bg-destructive/10 space-y-2">
       <h2>Workspace error in {params.org}</h2>
       <p className="text-sm text-muted-foreground">{error.message}</p>
-      <button onClick={() => router.refresh()}>Retry</button>
+      {error.digest && (
+        <p className="text-xs font-mono text-muted-foreground">Digest: {error.digest}</p>
+      )}
+      {reset && <button onClick={reset}>Retry</button>}
     </div>
   );
 }`,
@@ -1445,7 +1453,7 @@ export default function WorkspaceRootLayout({ children, sidebar }: LayoutProps) 
                     </p>
                     <ul className="list-disc pl-4 space-y-1 pt-1">
                       <li>Excludes parked/escaped folders (<code>_*</code>—ignored by both the router and bundlers) and transparently unwraps route groups (<code>(group)</code>).</li>
-                      <li>Separates navigable <code>page.*</code> URLs from intermediate <code>layout.*</code> / <code>layout_functions.*</code> and parallel <code>@slot</code> segments (including <code>@slots</code> inside <code>(group)</code> folders and optional/catch-all slot sub-segments).</li>
+                      <li>Separates navigable <code>page.*</code> URLs from intermediate <code>layout.*</code> / <code>layout_functions.*</code> and layout-scoped parallel <code>@slot</code> folders (including <code>@slots</code> inside <code>(group)</code> folders and under dynamic, optional, or catch-all parent segments).</li>
                     </ul>
                   </CardContent>
                 </Card>
@@ -1470,7 +1478,7 @@ export default function WorkspaceRootLayout({ children, sidebar }: LayoutProps) 
                       <li><code>DinouRouteParamsMap</code>: Page &amp; <code>not_found.*</code> param dictionaries.</li>
                       <li><code>DinouLayoutParamsMap</code> &amp; <code>DinouLayoutSlotsMap</code>: Intermediate &amp; leaf layout params plus auto-inferred <code>@slot</code> props.</li>
                       <li><code>DinouSlotParamsMap</code> &amp; <code>DinouErrorParamsMap</code>: Parallel <code>@slot</code> and error boundary params.</li>
-                      <li><strong>Custom Assets &amp; Environment Keys:</strong> Ambient <code>declare module &quot;*.&lt;ext&gt;&quot;</code> entries for custom <code>assetExtensions</code> in <code>dinou.config.ts</code> plus <code>NodeJS.ProcessEnv</code> keys discovered from root <code>.env*</code> files.</li>
+                      <li><strong>Custom Assets &amp; Environment Keys:</strong> Ambient <code>declare module &quot;*.&lt;ext&gt;&quot;</code> entries for custom <code>assetExtensions</code> in <code>dinou.config.ts</code> emitted into a dedicated <code>.dinou/types/assets.d.ts</code> (referenced from <code>routes.d.ts</code> for strict <code>tsc</code> compliance and pruned when unused), plus <code>NodeJS.ProcessEnv</code> keys discovered from root <code>.env*</code> files in <code>routes.d.ts</code>.</li>
                     </ul>
                   </CardContent>
                 </Card>
@@ -1552,7 +1560,7 @@ export default function WorkspaceRootLayout({ children, sidebar }: LayoutProps) 
                     </p>
                     <ul className="list-disc pl-4 space-y-1">
                       <li>Detects added, renamed, or deleted <code>page</code>, <code>page_functions</code>, <code>layout</code>, <code>layout_functions</code>, <code>error</code>, and <code>not_found</code> files (including inside <code>@slot</code> folders), plus changes to <code>dinou.config.&#123;ts,js,mjs&#125;</code>, <code>.env*</code>, and <code>tsconfig.json</code> / <code>jsconfig.json</code>.</li>
-                      <li>Regenerates <code>.dinou/types/routes.d.ts</code> (routes, custom <code>assetExtensions</code>, and <code>NodeJS.ProcessEnv</code> keys) and syncs/prunes <code>.dinou/routes/**/dinou.&#123;js,d.ts&#125;</code> in under 2ms.</li>
+                      <li>Regenerates <code>.dinou/types/routes.d.ts</code> (routes &amp; <code>NodeJS.ProcessEnv</code> keys), <code>.dinou/types/assets.d.ts</code> (custom <code>assetExtensions</code>), and syncs/prunes <code>.dinou/routes/**/dinou.&#123;js,d.ts&#125;</code> in under 2ms.</li>
                       <li>IDE autocomplete reflects changes instantly with <strong>no server restarts</strong>.</li>
                     </ul>
                   </CardContent>

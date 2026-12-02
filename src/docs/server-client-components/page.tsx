@@ -50,7 +50,8 @@ const tocItems = [
   { id: "pattern-composition", title: "6.2. Composition: Server Components as Children", level: 3 },
   { id: "pattern-client-first", title: "6.3. Client-First with Server Data (getProps)", level: 3 },
   { id: "pattern-cache-slots", title: "6.4. Granular Caching with <DinouCacheSlot>", level: 3 },
-  { id: "anti-patterns", title: "6.5. Common Traps & Anti-Patterns to Avoid", level: 3 },
+  { id: "pattern-react-cache", title: "6.5. Request Memoization (React.cache) & PPR Metadata Hoisting", level: 3 },
+  { id: "anti-patterns", title: "6.6. Common Traps & Anti-Patterns to Avoid", level: 3 },
 ];
 
 export default function Page() {
@@ -485,6 +486,9 @@ export function Counter({ initial = 0 }: { initial?: number }) {
                 <p className="text-sm text-muted-foreground leading-relaxed">
                   <strong>Exception — Server Functions (<code>&quot;use server&quot;</code>):</strong> Modules or exported functions marked with <code>&quot;use server&quot;</code> <em>can</em> be imported directly into Client Components. Dinou compiles them into lightweight RPC stubs for the browser while keeping their implementation strictly on the server.
                 </p>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  <strong>Third-Party <code>&quot;use client&quot;</code> Packages in <code>node_modules</code>:</strong> Server Components can also import interactive UI components directly from third-party npm libraries that ship their own <code>&quot;use client&quot;</code> directive—including scoped packages (<code>@scope/ui</code>), ESM (<code>.mjs</code>), CommonJS (<code>.cjs</code>/<code>.js</code>), and wildcard <code>&quot;exports&quot;</code> subpaths (e.g. <code>&quot;./*&quot;: &quot;./components/*.js&quot;</code>). Dinou discovers and registers them automatically across Esbuild, Rollup, and Webpack, refreshing its dependency scan cache automatically whenever <code>package-lock.json</code>, <code>pnpm-lock.yaml</code>, <code>yarn.lock</code>, or <code>bun.lock</code> changes.
+                </p>
               </div>
             </section>
 
@@ -888,12 +892,46 @@ export function InteractiveChart({ data }: { data: any }) {
                   </Alert>
                 </div>
 
-                {/* 6.5 Anti-Patterns */}
+                {/* 6.5 React.cache() & PPR Document Metadata Hoisting */}
+                <div id="pattern-react-cache" className="scroll-mt-20 p-5 rounded-xl border border-sky-500/20 bg-sky-50/20 dark:bg-sky-950/10 space-y-4">
+                  <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-slate-100">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-sky-100 dark:bg-sky-900/50 text-sky-600 dark:text-sky-400 text-xs font-mono">5</span>
+                    <h3 className="text-base font-bold">
+                      6.5. Request Memoization (<code>React.cache</code>) &amp; PPR Metadata Hoisting
+                    </h3>
+                  </div>
+
+                  <p className="text-sm text-muted-foreground leading-relaxed">
+                    Dinou supports two core React 19 Server Component ergonomics seamlessly across standard SSR, multi-level layouts, and streamed Partial Prerendering (PPR):
+                  </p>
+
+                  <div className="grid gap-4 md:grid-cols-2 text-xs">
+                    <div className="p-3.5 rounded-lg border border-border bg-background/80 space-y-1.5">
+                      <div className="font-bold text-sky-700 dark:text-sky-400">
+                        Request-Scoped Deduplication with <code>React.cache()</code>
+                      </div>
+                      <p className="text-muted-foreground leading-relaxed">
+                        Wrap shared server loaders (such as <code>getCurrentUser()</code> or <code>getTenantConfig()</code>) in <code>cache()</code> from <code>&quot;react&quot;</code>. Dinou scopes the cache per HTTP request via <code>AsyncLocalStorage</code> so Dynamic Layouts, Pages, and sibling PPR <code>&lt;Suspense&gt;</code> holes share a single query result with zero cross-tenant leakage—while automatically isolating cached <code>&lt;DinouCacheSlot&gt;</code> renders. See <Link href="/docs/data-fetching#request-memoization" className="underline">Data Fetching</Link>.
+                      </p>
+                    </div>
+
+                    <div className="p-3.5 rounded-lg border border-border bg-background/80 space-y-1.5">
+                      <div className="font-bold text-purple-700 dark:text-purple-400">
+                        Document Metadata Hoisting Inside PPR Holes
+                      </div>
+                      <p className="text-muted-foreground leading-relaxed">
+                        React 19 lets any Server Component emit native <code>&lt;title&gt;</code>, <code>&lt;meta&gt;</code>, <code>&lt;link&gt;</code>, and <code>&lt;style precedence=&quot;...&quot;&gt;</code> tags directly in JSX. In Dinou, metadata hoisting works cleanly even inside deferred <strong>PPR dynamic <code>&lt;Suspense&gt;</code> holes</strong>—hoisting tags into <code>document.head</code> with zero <code>#418</code> hydration mismatch.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 6.6 Anti-Patterns */}
                 <div id="anti-patterns" className="scroll-mt-20 p-5 rounded-xl border border-rose-500/20 bg-rose-50/20 dark:bg-rose-950/10">
                   <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-slate-100 mb-2">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-rose-100 dark:bg-rose-900/50 text-rose-600 dark:text-rose-400 text-xs font-mono">5</span>
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-rose-100 dark:bg-rose-900/50 text-rose-600 dark:text-rose-400 text-xs font-mono">6</span>
                     <h3 className="text-base font-bold">
-                      6.5. Common Traps &amp; Anti-Patterns to Avoid
+                      6.6. Common Traps &amp; Anti-Patterns to Avoid
                     </h3>
                   </div>
 

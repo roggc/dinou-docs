@@ -36,7 +36,7 @@ const tocItems = [
   { id: "programmatic-navigation", title: "3. Programmatic Navigation (useRouter)", level: 2 },
   { id: "url-hooks", title: "4. Reading the URL (usePathname & useSearchParams)", level: 2 },
   { id: "universal-redirect", title: "5. Universal Redirection (redirect)", level: 2 },
-  { id: "router-cache-fresh", title: "6. Client Router Cache & The fresh Prop", level: 2 },
+  { id: "router-cache-fresh", title: "6. Client Router Cache, Scroll Control & Resilience", level: 2 },
   { id: "use-navigation-loading", title: "7. Route Transitions (useNavigationLoading)", level: 2 },
   { id: "relative-routing", title: "8. Relative Routing Rules", level: 2 },
 ];
@@ -174,6 +174,11 @@ export function NavigationBar({ post }: { post: { slug: string } }) {
       {/* ✅ Or direct template string interpolation (without params) */}
       <Link href={\`/blog/\${post.slug}\`}>Post (Template)</Link>
 
+      {/* Preserve current scroll position (ideal for tabs, filters, pagination, or drawers) */}
+      <Link href="/dashboard?tab=activity" scroll={false}>
+        Activity Tab
+      </Link>
+
       {/* Disable hover prefetch for heavy routes or rarely visited pages */}
       <Link href="/analytics" prefetch={false}>
         Analytics
@@ -187,7 +192,7 @@ export function NavigationBar({ post }: { post: { slug: string } }) {
               </CodeBlock>
 
               <p className="text-xs text-muted-foreground mt-3">
-                <strong>Prop note:</strong> <code>&lt;Link&gt;</code> accepts both <code>href</code> and <code>to</code> interchangeably (alongside all standard HTML <code>&lt;a&gt;</code> attributes), plus <code>params</code>, <code>from</code>, <code>prefetch</code> (defaults to <code>true</code>), and <code>fresh</code> (defaults to <code>false</code>).
+                <strong>Prop note:</strong> <code>&lt;Link&gt;</code> accepts both <code>href</code> and <code>to</code> interchangeably (alongside all standard HTML <code>&lt;a&gt;</code> attributes), plus <code>params</code>, <code>from</code>, <code>prefetch</code> (defaults to <code>true</code>), <code>fresh</code> (defaults to <code>false</code>), and <code>scroll</code> (defaults to <code>true</code>; set <code>scroll=&#123;false&#125;</code> to preserve the current scroll position instead of scrolling to the top on forward navigation).
               </p>
 
               <Alert className="not-prose my-4">
@@ -225,6 +230,9 @@ export default function LoginButton() {
 
     // Or force fresh server data after a mutation:
     // router.push("/dashboard", { fresh: true });
+
+    // Or update URL/query params without scrolling back to the top:
+    // router.replace("/dashboard?tab=billing", { scroll: false });
   };
 
   return <button onClick={handleLogin}>Log In</button>;
@@ -245,7 +253,7 @@ export default function LoginButton() {
                         router.push(href, options?)
                       </td>
                       <td className="p-3.5 text-muted-foreground">
-                        Navigates to the target route and pushes a new entry onto the browser history stack. Supports <code>&#123; fresh: true &#125;</code>, <code>&#123; params &#125;</code> for dynamic patterns (e.g. <code>&quot;/blog/[slug]&quot;</code>), <code>&#123; from &#125;</code> for relative paths, <code>#hash</code> scrolling, and external URLs (falling back cleanly to <code>window.location.assign()</code>).
+                        Navigates to the target route and pushes a new entry onto the browser history stack. Supports <code>&#123; fresh: true &#125;</code>, <code>&#123; scroll: false &#125;</code> (preserves current scroll position), <code>&#123; params &#125;</code> for dynamic patterns (e.g. <code>&quot;/blog/[slug]&quot;</code>), <code>&#123; from &#125;</code> for relative paths, async <code>#hash</code> scrolling, and external URLs (falling back cleanly to <code>window.location.assign()</code>).
                       </td>
                     </tr>
                     <tr>
@@ -253,7 +261,7 @@ export default function LoginButton() {
                         router.replace(href, options?)
                       </td>
                       <td className="p-3.5 text-muted-foreground">
-                        Navigates to the route, replacing the current history entry without pushing a new state. Supports <code>&#123; fresh: true &#125;</code>, <code>&#123; params &#125;</code>, <code>&#123; from &#125;</code>, <code>#hash</code> fragments, and external URLs (via <code>window.location.replace()</code>).
+                        Navigates to the route, replacing the current history entry without pushing a new state. Supports <code>&#123; fresh: true &#125;</code>, <code>&#123; scroll: false &#125;</code>, <code>&#123; params &#125;</code>, <code>&#123; from &#125;</code>, async <code>#hash</code> fragments, and external URLs (via <code>window.location.replace()</code>).
                       </td>
                     </tr>
                     <tr>
@@ -352,12 +360,14 @@ export function FilterTabs() {
       <span className="text-xs text-muted-foreground">Path: {pathname}</span>
       <Link
         href="?sort=latest"
+        scroll={false}
         className={activeSort === "latest" ? "font-bold underline" : ""}
       >
         Latest
       </Link>
       <Link
         href="?sort=popular"
+        scroll={false}
         className={activeSort === "popular" ? "font-bold underline" : ""}
       >
         Popular
@@ -412,7 +422,7 @@ export default async function DashboardPage() {
             {/* Section 6: Client Router Cache & fresh Prop */}
             <section id="router-cache-fresh" className="scroll-mt-20">
               <h2 className="text-2xl font-bold tracking-tight border-b pb-2 mb-4">
-                6. Client Router Cache &amp; The fresh Prop
+                6. Client Router Cache, Scroll Control &amp; Resilience
               </h2>
               <p>
                 To deliver instant page transitions without unnecessary server requests, Dinou features an in-memory <strong>Client Router Cache</strong>. Understanding how this cache operates is key to knowing when and why to use the <code>fresh</code> prop.
@@ -435,7 +445,7 @@ export default async function DashboardPage() {
                       </div>
                     </CardHeader>
                     <CardContent className="p-4 pt-1 text-xs text-muted-foreground leading-relaxed">
-                      Stores streaming promises for RSC page payloads, keyed by <code>pathname + search</code> (with any <code>#hash</code> fragment stripped cleanly from cache keys and wire fetches).
+                      Stores streaming promises for RSC page payloads, keyed by <code>pathname + search</code> (with <code>#hash</code> stripped cleanly). Automatically honors each route&apos;s server cache mode &amp; <code>revalidate</code> TTL via <code>X-Dinou-Cache-Mode</code> / <code>X-Dinou-Revalidate</code> (and inline SSR bootstrap).
                     </CardContent>
                   </Card>
 
@@ -446,7 +456,7 @@ export default async function DashboardPage() {
                       </div>
                     </CardHeader>
                     <CardContent className="p-4 pt-1 text-xs text-muted-foreground leading-relaxed">
-                      Caches layout shell payloads independently (keyed by <code>layoutKey + search</code>). Navigating between child pages within the same layout never re-fetches the layout unless <code>router.refresh(&#123; layout: true &#125;)</code> is called.
+                      Caches layout shell payloads independently (keyed by <code>layoutKey + search</code>). Sibling navigations inside the same layout never re-fetch or remount it; when re-entering a dynamic or expired-ISR layout from another branch, Dinou refreshes it automatically.
                     </CardContent>
                   </Card>
 
@@ -457,9 +467,110 @@ export default async function DashboardPage() {
                       </div>
                     </CardHeader>
                     <CardContent className="p-4 pt-1 text-xs text-muted-foreground leading-relaxed">
-                      Records scroll positions for each visited route, enabling instant, pixel-accurate restoration on browser Back/Forward (<code>popstate</code>).
+                      Bounded LRU store (max 100 entries) keyed <strong>per history entry</strong> via <code>history.state.__dinouScrollKey</code>. Accurately restores distinct scroll positions on browser Back/Forward (<code>popstate</code>)—even when the same URL appears multiple times in one history stack.
                     </CardContent>
                   </Card>
+                </div>
+
+                {/* Unified Client Router Cache Policy Table */}
+                <div className="space-y-2.5 pt-2">
+                  <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                    <Sparkles className="h-4 w-4 text-indigo-500" />
+                    <span>Unified Client Router Cache Policy (<code>revalidate</code> as Single Source of Truth)</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    Instead of forcing you to manually sprinkle <code>&lt;Link fresh&gt;</code> on dynamic links, Dinou mirrors each route&apos;s server caching configuration directly in the client router. On every forward navigation (<code>&lt;Link&gt;</code>, <code>router.push()</code>, <code>router.replace()</code>), behavior follows the exact same <code>revalidate</code> contract you already declared on the server—while browser <strong>Back / Forward</strong> (<code>popstate</code>) always stays instant from memory:
+                  </p>
+                  <div className="not-prose overflow-x-auto rounded-xl border border-border shadow-sm">
+                    <table className="w-full text-xs text-left">
+                      <thead className="bg-muted text-muted-foreground font-semibold uppercase tracking-wider">
+                        <tr>
+                          <th className="p-3">Route Mode</th>
+                          <th className="p-3">Forward <code>&lt;Link&gt;</code> / <code>router.push()</code></th>
+                          <th className="p-3"><code>&lt;Link fresh&gt;</code> / <code>&#123; fresh: true &#125;</code></th>
+                          <th className="p-3">Back / Forward (<code>popstate</code>)</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border bg-card text-muted-foreground">
+                        <tr>
+                          <td className="p-3 align-top">
+                            <div className="font-semibold text-blue-600 dark:text-blue-400">Dynamic</div>
+                            <div className="text-[11px] font-mono">revalidate = 0</div>
+                            <div className="text-[11px]">or implicit bailout (<code>cookies</code> / <code>headers</code> / <code>query</code>)</div>
+                          </td>
+                          <td className="p-3 align-top leading-relaxed">
+                            <span className="font-semibold text-emerald-600 dark:text-emerald-400">Always fresh</span> on re-visit (<code>A &rarr; B &rarr; A</code> automatically fetches fresh data—no <code>fresh</code> prop needed!). Dynamic layouts refresh when re-entering from another layout branch.
+                          </td>
+                          <td className="p-3 align-top leading-relaxed">
+                            Always fresh + skips hover prefetch.
+                          </td>
+                          <td className="p-3 align-top leading-relaxed">
+                            Instant from memory cache.
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="p-3 align-top">
+                            <div className="font-semibold text-indigo-600 dark:text-indigo-400">PPR</div>
+                            <div className="text-[11px] font-mono">ppr = true</div>
+                          </td>
+                          <td className="p-3 align-top leading-relaxed">
+                            <span className="font-semibold text-emerald-600 dark:text-emerald-400">Always fresh</span> (dynamic <code>&lt;Suspense&gt;</code> holes re-evaluate live while the static shell stays cached on the server).
+                          </td>
+                          <td className="p-3 align-top leading-relaxed">
+                            Always fresh + skips hover prefetch.
+                          </td>
+                          <td className="p-3 align-top leading-relaxed">
+                            Instant from memory cache.
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="p-3 align-top">
+                            <div className="font-semibold text-amber-600 dark:text-amber-400">Static ISR</div>
+                            <div className="text-[11px] font-mono">revalidate = N (&gt;= 1s)</div>
+                          </td>
+                          <td className="p-3 align-top leading-relaxed">
+                            <strong>Cached in client memory for <code>N</code> seconds</strong> (0 network requests within the window). Automatically expires and fetches fresh once <code>N</code> seconds pass!
+                          </td>
+                          <td className="p-3 align-top leading-relaxed">
+                            <strong>Bypasses client cache immediately</strong> even within the <code>N</code>s window (+ skips hover prefetch).
+                          </td>
+                          <td className="p-3 align-top leading-relaxed">
+                            Instant from memory cache.
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="p-3 align-top">
+                            <div className="font-semibold text-purple-600 dark:text-purple-400">Static Permanent</div>
+                            <div className="text-[11px] font-mono">revalidate = false / omitted</div>
+                          </td>
+                          <td className="p-3 align-top leading-relaxed">
+                            <strong>Cached indefinitely</strong> in client memory until LRU eviction (50 entries), same-tab Server Function <code>X-Dinou-Revalidated</code> invalidation, or <code>fresh</code>.
+                          </td>
+                          <td className="p-3 align-top leading-relaxed">
+                            <strong>Bypasses client cache immediately</strong> (picks up out-of-band CMS/webhook updates).
+                          </td>
+                          <td className="p-3 align-top leading-relaxed">
+                            Instant from memory cache.
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="p-3 align-top">
+                            <div className="font-semibold text-slate-600 dark:text-slate-300">Static Export</div>
+                            <div className="text-[11px] font-mono">dinou export-static</div>
+                          </td>
+                          <td className="p-3 align-top leading-relaxed">
+                            Cached indefinitely (no runtime ISR server).
+                          </td>
+                          <td className="p-3 align-top leading-relaxed">
+                            Re-fetches static <code>.rsc</code> file from CDN.
+                          </td>
+                          <td className="p-3 align-top leading-relaxed">
+                            Instant from memory cache.
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
 
                 <div className="p-4 rounded-xl border bg-muted/50 not-prose space-y-3 text-xs leading-relaxed text-muted-foreground">
@@ -469,13 +580,16 @@ export default async function DashboardPage() {
                   </div>
                   <ol className="list-decimal pl-5 space-y-1.5">
                     <li>
-                      <strong>On Hover:</strong> When the pointer enters a <code>&lt;Link href=&quot;/pricing&quot;&gt;</code>, Dinou prefetches any uncached target layout into <code>layoutCache</code> and stores the streaming page RSC promise directly into <code>pageCache</code>.
+                      <strong>On Hover:</strong> When the pointer enters a <code>&lt;Link href=&quot;/pricing&quot;&gt;</code>, Dinou prefetches any uncached or expired target layout into <code>layoutCache</code> and stores the streaming page RSC promise directly into <code>pageCache</code>.
                     </li>
                     <li>
-                      <strong>On Click:</strong> The router initiates navigation to <code>&quot;/pricing&quot;</code>. Because the payload was already prefetched into <code>pageCache</code>, the transition renders <strong>instantly with 0ms network latency</strong>.
+                      <strong>On Click:</strong> The router initiates navigation to <code>&quot;/pricing&quot;</code>. Because the payload was already prefetched into <code>pageCache</code> (and is within its TTL), the transition renders <strong>instantly with 0ms network latency</strong>.
                     </li>
                     <li>
                       <strong>On Back / Forward:</strong> Browser <code>popstate</code> events read from <code>pageCache</code> and restore the previous scroll position from <code>scrollCache</code> without making network requests.
+                    </li>
+                    <li>
+                      <strong>Automatic Expiration &amp; Bounded LRU Memory:</strong> Dynamic routes (<code>revalidate = 0</code> or implicit bailout), PPR routes, and expired ISR entries (<code>revalidate = N</code> after <code>N</code>s) automatically re-fetch fresh on forward navigations. All browser router caches also enforce bounded LRU eviction caps (<code>pageCache</code>: 50, <code>layoutCache</code>: 50, <code>scrollCache</code>: 100, unmounted <code>knownClientSlots</code>: 50) so long-running SPA tabs never leak memory.
                     </li>
                   </ol>
                 </div>
@@ -484,11 +598,22 @@ export default async function DashboardPage() {
               <div className="space-y-4 mt-8">
                 <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                   <RefreshCcw className="h-5 w-5 text-blue-500" />
-                  6.2. Cache Invalidation with the fresh Prop
+                  6.2. When to Use the <code>fresh</code> Prop (Explicit Cache Bypass)
                 </h3>
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  While caching provides instantaneous navigation, pages with volatile data or pages visited immediately after a mutation (e.g., checkout, profile updates, or inventory counters) need fresh server state. The <code>fresh</code> prop provides explicit, deterministic cache busting:
+                  Because Dinou automatically keeps <strong>Dynamic</strong> routes (<code>revalidate = 0</code> / implicit bailout), <strong>PPR</strong> routes, <strong>expired ISR</strong> routes, and same-tab <strong>Server Function</strong> revalidations (<code>X-Dinou-Revalidated</code>) fresh on normal <code>&lt;Link&gt;</code> clicks, you do <strong>not</strong> need <code>fresh</code> on everyday dynamic links. Reach for <code>&lt;Link fresh&gt;</code> or <code>&#123; fresh: true &#125;</code> specifically when you want to:
                 </p>
+                <ul className="text-sm text-muted-foreground list-disc pl-5 space-y-1">
+                  <li>
+                    <strong>Bypass an unexpired Static or ISR client cache window:</strong> e.g., a page with <code>revalidate = 3600</code> or <code>revalidate = false</code> that may have been updated out-of-band by a CMS webhook, background job, or another user while your tab stayed open.
+                  </li>
+                  <li>
+                    <strong>Prevent hover prefetching on a specific link:</strong> avoid warming a heavy or auth-sensitive route until the user actually clicks.
+                  </li>
+                  <li>
+                    <strong>Force a live roundtrip after an external mutation:</strong> e.g., right after a direct client-side third-party API call or WebSocket event that did not go through a Dinou Server Function.
+                  </li>
+                </ul>
 
                 <div className="space-y-2">
                   <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -512,7 +637,7 @@ export default async function DashboardPage() {
                     <div className="p-3.5 rounded-lg border bg-card min-w-0">
                       <span className="font-bold text-emerald-600 dark:text-emerald-400 block mb-1">3. Live no-store Fetch</span>
                       <p className="text-muted-foreground leading-relaxed">
-                        Issues a live <code>fetch(..., &#123; cache: &quot;no-store&quot; &#125;)</code> RSC request to the server, bypassing browser HTTP caches and re-executing server components.
+                        Issues a live <code>fetch(..., &#123; cache: &quot;no-store&quot; &#125;)</code> RSC request to the server, bypassing both client memory and browser HTTP caches.
                       </p>
                     </div>
                   </div>
@@ -529,9 +654,10 @@ export default async function DashboardPage() {
                         Declarative: &lt;Link fresh&gt;
                       </div>
                       <CodeBlock language="tsx" containerClassName="w-full rounded-lg">
-                        {`// Ideal for live feeds, stock tickers, or carts
-<Link href="/live-feed" fresh>
-  Live Feed
+                        {`// Bypass an unexpired ISR/static client cache
+// (e.g. a CMS-backed catalog updated via webhook)
+<Link href="/catalog" fresh>
+  Check Latest Catalog
 </Link>`}
                       </CodeBlock>
                     </div>
@@ -541,10 +667,10 @@ export default async function DashboardPage() {
                         Imperative: router.push(url, &#123; fresh: true &#125;)
                       </div>
                       <CodeBlock language="tsx" containerClassName="w-full rounded-lg">
-                        {`// Navigate after a mutation to force fresh server data
-const handleUpdate = async () => {
-  await updateProfile(data);
-  router.push("/profile", { fresh: true });
+                        {`// Force fresh fetch after an external (non-Server-Function) API call
+const handleSync = async () => {
+  await fetch("/api/external-sync", { method: "POST" });
+  router.push("/catalog", { fresh: true });
 };`}
                       </CodeBlock>
                     </div>
@@ -570,17 +696,17 @@ const handleUpdate = async () => {
                           <td className="p-3.5 font-mono text-blue-600 dark:text-blue-400 font-semibold">
                             Standard &lt;Link&gt;
                           </td>
-                          <td className="p-3.5 text-muted-foreground">Uses <code>pageCache</code> &amp; <code>layoutCache</code> if prefetched or visited</td>
-                          <td className="p-3.5 text-muted-foreground">0ms if in cache; single request on first visit</td>
-                          <td className="p-3.5 text-muted-foreground">General navigation, blogs, docs, marketing pages</td>
+                          <td className="p-3.5 text-muted-foreground">Mirrors route <code>revalidate</code>: caches static &amp; unexpired ISR; auto-fetches fresh for <code>dynamic</code>, <code>ppr</code>, and expired ISR</td>
+                          <td className="p-3.5 text-muted-foreground">0ms on valid cache hit; automatic fresh fetch when volatile or TTL expired</td>
+                          <td className="p-3.5 text-muted-foreground">Almost all navigation—blogs, docs, dashboards, dynamic feeds, and PPR views</td>
                         </tr>
                         <tr>
                           <td className="p-3.5 font-mono text-purple-600 dark:text-purple-400 font-semibold">
                             &lt;Link fresh&gt; / &#123; fresh: true &#125;
                           </td>
-                          <td className="p-3.5 text-muted-foreground">Purges <code>pageCache.delete(url)</code> + version bump</td>
-                          <td className="p-3.5 text-muted-foreground">Always fetches live <code>no-store</code> RSC payload</td>
-                          <td className="p-3.5 text-muted-foreground">Post-mutation redirects, active carts, volatile feeds</td>
+                          <td className="p-3.5 text-muted-foreground">Skips hover prefetch, purges <code>pageCache.delete(url)</code> + version bump (even inside an unexpired static/ISR TTL)</td>
+                          <td className="p-3.5 text-muted-foreground">Always fetches live <code>no-store</code> RSC payload on click</td>
+                          <td className="p-3.5 text-muted-foreground">Out-of-band updates on static/ISR pages (webhooks, other users), skipping hover prefetch, or external non-Server-Function API mutations</td>
                         </tr>
                         <tr>
                           <td className="p-3.5 font-mono text-emerald-600 dark:text-emerald-400 font-semibold">
@@ -589,6 +715,14 @@ const handleUpdate = async () => {
                           <td className="p-3.5 text-muted-foreground">Purges <code>pageCache</code> (and <code>layoutCache</code> when <code>&#123; layout: true &#125;</code>)</td>
                           <td className="p-3.5 text-muted-foreground">Re-fetches current route (and optional layout) in-place</td>
                           <td className="p-3.5 text-muted-foreground">Polling, server function updates, header/session refresh</td>
+                        </tr>
+                        <tr>
+                          <td className="p-3.5 font-mono text-amber-600 dark:text-amber-400 font-semibold">
+                            Server Function <code>revalidate*()</code>
+                          </td>
+                          <td className="p-3.5 text-muted-foreground">Automatic surgical eviction of matching <code>pageCache</code> &amp; <code>layoutCache</code> entries (incl. prefetches) via <code>X-Dinou-Revalidated</code></td>
+                          <td className="p-3.5 text-muted-foreground">Next visit fetches fresh server output automatically (<code>redirect()</code> also uses <code>&#123; fresh: true &#125;</code>)</td>
+                          <td className="p-3.5 text-muted-foreground">Form mutations &amp; Server Actions without manual client cache plumbing</td>
                         </tr>
                         <tr>
                           <td className="p-3.5 font-mono text-slate-500 font-semibold">
@@ -600,6 +734,54 @@ const handleUpdate = async () => {
                         </tr>
                       </tbody>
                     </table>
+                  </div>
+                </div>
+
+                <div className="space-y-4 mt-8">
+                  <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                    <ShieldCheck className="h-5 w-5 text-emerald-500" />
+                    6.4. Scroll Control (<code>scroll=&#123;false&#125;</code>), Async <code>#hash</code> &amp; Router Resilience
+                  </h3>
+                  <p className="text-sm text-muted-foreground leading-relaxed">
+                    Beyond caching, Dinou&apos;s client router handles real-world UX edge cases automatically—from preserving scroll position on filter tabs to canceling slow superseded clicks and recovering cleanly from mid-session network outages:
+                  </p>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 not-prose text-xs min-w-0">
+                    <div className="p-4 rounded-xl border bg-card space-y-1.5 min-w-0">
+                      <div className="font-semibold text-foreground">
+                        1. Opting Out of Scroll-to-Top (<code>scroll=&#123;false&#125;</code>)
+                      </div>
+                      <p className="text-muted-foreground leading-relaxed">
+                        By default, forward navigations scroll to the top of the new page (<code>scroll = true</code>) while Back/Forward restores the saved position for that exact history entry. Pass <code>scroll=&#123;false&#125;</code> on <code>&lt;Link&gt;</code> or <code>&#123; scroll: false &#125;</code> to <code>router.push()</code> / <code>router.replace()</code> to preserve the user&apos;s exact <code>window.scrollY</code>—ideal for query-param filters, tabbed views, pagination, and drawers.
+                      </p>
+                    </div>
+
+                    <div className="p-4 rounded-xl border bg-card space-y-1.5 min-w-0">
+                      <div className="font-semibold text-foreground">
+                        2. Async <code>#hash</code> Anchors Inside <code>&lt;Suspense&gt;</code>
+                      </div>
+                      <p className="text-muted-foreground leading-relaxed">
+                        Navigating to a URL with a fragment (e.g. <code>/docs/routing#error-handling</code>) scrolls smoothly to the matching element even if that section streams in asynchronously inside a slow <code>&lt;Suspense&gt;</code> boundary (&gt;1s). Dinou uses a <code>MutationObserver</code> (up to 10s) that disconnects immediately once the target matches, on the next navigation, or if the user starts scrolling manually (<code>wheel</code> / <code>touchstart</code>). Same-page <code>#hash</code> clicks jump locally without refetching RSC.
+                      </p>
+                    </div>
+
+                    <div className="p-4 rounded-xl border bg-card space-y-1.5 min-w-0">
+                      <div className="font-semibold text-foreground">
+                        3. Rapid-Click Race Cancellation (Last-Click-Wins)
+                      </div>
+                      <p className="text-muted-foreground leading-relaxed">
+                        Each soft navigation tracks a monotonic sequence token and its own <code>AbortController</code>. If a user clicks slow Route B (even one returning a delayed <code>x-rsc-redirect</code>) and immediately clicks fast Route C, Dinou aborts Route B&apos;s in-flight request over the wire, evicts its incomplete stream from cache, and ignores its late redirect—guaranteeing Route C always wins while still reusing warm hover prefetches.
+                      </p>
+                    </div>
+
+                    <div className="p-4 rounded-xl border bg-card space-y-1.5 min-w-0">
+                      <div className="font-semibold text-foreground">
+                        4. Mid-SPA Offline &amp; Proxy <code>5xx</code> Recovery
+                      </div>
+                      <p className="text-muted-foreground leading-relaxed">
+                        Dinou cleanly distinguishes genuine server <code>error.tsx</code> Flight responses from offline network failures or upstream proxy <code>502</code>/<code>503</code>/<code>504</code> outages. Failed entries are evicted from <code>pageCache</code>/<code>layoutCache</code>, <code>useNavigationLoading()</code> never gets stuck, shared layouts remain mounted, and an inline recoverable Retry fallback lets users recover in-place once connectivity returns without reloading the browser.
+                      </p>
+                    </div>
                   </div>
                 </div>
               </div>

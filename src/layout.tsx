@@ -25,7 +25,7 @@ export default function Layout({ children }: LayoutProps) {
         />
         <meta
           property="og:description"
-          content="The ejectable React 19 framework built on web standards. 0-Fork Dual-Bundle engine, Type-Safe Routing, 3D Caching & PPR, Tri-Bundler freedom, and universal multi-runtime deployment."
+          content="The ejectable React 19 framework built on web standards. 0-Fork Dual-Bundle engine, Type-Safe Routing, 3D Caching (Layouts, Slots & PPR), Tri-Bundler freedom, and universal multi-runtime deployment."
         />
         <meta property="og:image" content="https://dinou.dev/og-image.png" />
         <meta property="og:image:width" content="1200" />

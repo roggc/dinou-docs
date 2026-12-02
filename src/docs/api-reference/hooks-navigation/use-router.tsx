@@ -68,7 +68,7 @@ export function UseRouterSection() {
                   (href: DinouLinkTarget, options?: NavigationOptions &amp; &#123; params?; from? &#125;) =&gt; void
                 </td>
                 <td className="p-3 align-top leading-relaxed">
-                  Navigates to <code>href</code> and pushes a new entry onto the browser history stack (or delegates to <code>window.location.assign()</code> for external URLs such as <code>https://...</code>). Autocompletes static and dynamic route patterns; requires <code>&#123; params &#125;</code> when <code>href</code> contains <code>[param]</code> placeholders, accepts <code>&#123; from &#125;</code> to anchor strict relative paths (<code>&quot;sub&quot;</code>, <code>&quot;./sub&quot;</code>, <code>&quot;../billing&quot;</code>)—or omits <code>&#123; from &#125;</code> automatically when <code>useRouter</code> is imported from route-contextual <code>&quot;./dinou&quot;</code>—and accepts <code>&#123; fresh: true &#125;</code> to bypass the client memory cache.
+                  Navigates to <code>href</code> and pushes a new entry onto the browser history stack (or delegates to <code>window.location.assign()</code> for external URLs such as <code>https://...</code>). Autocompletes static and dynamic route patterns; requires <code>&#123; params &#125;</code> when <code>href</code> contains <code>[param]</code> placeholders, accepts <code>&#123; from &#125;</code> to anchor strict relative paths (<code>&quot;sub&quot;</code>, <code>&quot;./sub&quot;</code>, <code>&quot;../billing&quot;</code>)—or omits <code>&#123; from &#125;</code> automatically when <code>useRouter</code> is imported from route-contextual <code>&quot;./dinou&quot;</code>—accepts <code>&#123; fresh: true &#125;</code> to bypass the client memory cache, and accepts <code>&#123; scroll: false &#125;</code> (defaults to <code>true</code>) to preserve the current scroll position instead of scrolling to the top.
                 </td>
               </tr>
               <tr>
@@ -77,7 +77,7 @@ export function UseRouterSection() {
                   (href: DinouLinkTarget, options?: NavigationOptions &amp; &#123; params?; from? &#125;) =&gt; void
                 </td>
                 <td className="p-3 align-top leading-relaxed">
-                  Navigates to <code>href</code> by replacing the current browser history entry (preventing the back button from returning to the previous screen; delegates to <code>window.location.replace()</code> for external URLs). Supports the exact same <code>&#123; params &#125;</code>, <code>&#123; from &#125;</code>, and <code>&#123; fresh: true &#125;</code> options as <code>push</code>.
+                  Navigates to <code>href</code> by replacing the current browser history entry (preventing the back button from returning to the previous screen; delegates to <code>window.location.replace()</code> for external URLs). Supports the exact same <code>&#123; params &#125;</code>, <code>&#123; from &#125;</code>, <code>&#123; fresh: true &#125;</code>, and <code>&#123; scroll: false &#125;</code> options as <code>push</code>.
                 </td>
               </tr>
               <tr>
@@ -130,7 +130,7 @@ export function UseRouterSection() {
           <span>Client Cache &amp; Refresh Architecture</span>
         </h4>
         <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
-          Dinou maintains an in-memory client-side cache (<code>pageCache</code> and <code>layoutCache</code>) to guarantee instant, 0ms latency when users navigate between previously visited routes. Understanding how to manage this cache is essential when mutating data or building real-time dashboards.
+          Dinou maintains bounded LRU in-memory client caches (<code>pageCache</code>: 50, <code>layoutCache</code>: 50, history-entry-keyed <code>scrollCache</code>: 100, unmounted slots: 50) using each route&apos;s server <code>revalidate</code> setting as the single source of truth on forward navigation: <strong>Dynamic</strong> (<code>revalidate = 0</code> or implicit bailout) and <strong>PPR</strong> routes automatically fetch fresh on re-visits (dynamic layouts refresh when re-entering from another branch), <strong>Static ISR</strong> routes (<code>revalidate = N &gt;= 1</code>) stay cached for <code>N</code> seconds before auto-expiring, and <strong>Static Permanent</strong> routes (<code>revalidate = false</code>) stay cached until LRU eviction, Server Function <code>X-Dinou-Revalidated</code> hints, or <code>&#123; fresh: true &#125;</code>. Browser <code>Back</code>/<code>Forward</code> (<code>popstate</code>) always stays instant from memory. Rapid overlapping navigations abort superseded slow fetches (last-click-wins, ignoring late <code>x-rsc-redirect</code> headers while reusing warm hover prefetches), async <code>#hash</code> anchors scroll cleanly inside slow <code>&lt;Suspense&gt;</code> boundaries, and mid-SPA offline/<code>5xx</code> failures surface a recoverable Retry fallback while keeping layouts mounted.
         </p>
 
         <div className="grid md:grid-cols-2 gap-4 my-4 not-prose text-xs">
@@ -140,10 +140,10 @@ export function UseRouterSection() {
               <span>The <code>&#123; fresh: true &#125;</code> Option</span>
             </div>
             <p className="text-muted-foreground leading-relaxed">
-              By default, navigating to a previously visited URL retrieves its cached RSC flight tree. When a user submits an order, changes their profile, or deletes an item, pass <code>&#123; fresh: true &#125;</code> to <code>router.push()</code> or <code>router.replace()</code>.
+              Dynamic routes (<code>revalidate = 0</code> / bailout), PPR routes, and same-tab Server Function <code>revalidate*()</code> calls already refresh automatically on normal forward navigation. Pass <code>&#123; fresh: true &#125;</code> to <code>router.push()</code> or <code>router.replace()</code> when you need to bypass an <strong>unexpired Static or ISR</strong> client cache window immediately—for example after an external (non-Server-Function) API call, WebSocket event, or out-of-band webhook update.
             </p>
             <p className="text-muted-foreground leading-relaxed">
-              This immediately purges the target route from <code>pageCache</code>, ensuring the client receives updated server-rendered data without relying on stale client memory.
+              This immediately purges the target route from <code>pageCache</code> and performs a live <code>no-store</code> RSC fetch without waiting for the client ISR TTL to expire.
             </p>
           </div>
 

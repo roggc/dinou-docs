@@ -103,6 +103,11 @@ const tocItems = [
     level: 2,
   },
   {
+    id: "request-memoization",
+    title: "Request Memoization with React.cache()",
+    level: 2,
+  },
+  {
     id: "decision-guide",
     title: "Architectural Decision Guide",
     level: 2,
@@ -2237,6 +2242,65 @@ export function AddToCartButton({ productId }: { productId: string }) {
 
             {/* ============================================================ */}
             {/* DECISION GUIDE */}
+            {/* ============================================================ */}
+            {/* REQUEST MEMOIZATION (React.cache)                            */}
+            {/* ============================================================ */}
+            <section id="request-memoization" className="scroll-mt-20 pt-8 border-t">
+              <h2 className="text-2xl font-bold tracking-tight border-b pb-2 mb-4">
+                Request Memoization with <code>React.cache()</code>
+              </h2>
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                Across complex Server Component trees—especially when a Dynamic Layout, a Page, and multiple sibling PPR <code>&lt;Suspense&gt;</code> holes all need the same data (such as the current authenticated user, tenant settings, or feature flags)—calling the same database helper repeatedly would normally duplicate queries within a single HTTP request.
+              </p>
+              <p className="text-sm text-muted-foreground leading-relaxed mt-2">
+                Dinou installs a request-scoped <code>AsyncLocalStorage</code> cache dispatcher so React 19&apos;s native <strong><code>React.cache()</code></strong> works out of the box across every async boundary in your server render—with two critical production guarantees:
+              </p>
+
+              <div className="not-prose grid gap-4 sm:grid-cols-2 my-5 text-xs">
+                <Card className="border-blue-500/20 bg-blue-50/30 dark:bg-blue-950/20 shadow-xs">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm font-bold text-blue-700 dark:text-blue-400">
+                      1. Shared Across Layouts &amp; Sibling PPR Holes
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="text-muted-foreground leading-relaxed">
+                    Wrap any data loader in <code>cache(...)</code> from <code>&quot;react&quot;</code> and call it freely in a Dynamic Layout, the Page, and multiple parallel PPR <code>&lt;Suspense&gt;</code> holes. The underlying query executes <strong>once per request</strong>, and concurrent requests from other users are completely isolated (zero cross-tenant leakage).
+                  </CardContent>
+                </Card>
+
+                <Card className="border-emerald-500/20 bg-emerald-50/30 dark:bg-emerald-950/20 shadow-xs">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm font-bold text-emerald-700 dark:text-emerald-400">
+                      2. Automatic <code>&lt;DinouCacheSlot&gt;</code> Isolation
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="text-muted-foreground leading-relaxed">
+                    Whenever Dinou renders a shared cached <code>&lt;DinouCacheSlot&gt;</code> (<code>revalidate &gt;= 1</code> or <code>false</code>), it automatically isolates that render from the outer request&apos;s <code>React.cache()</code> store—ensuring per-user memoized results from a layout or PPR hole can never bleed into a shared cached slot artifact.
+                  </CardContent>
+                </Card>
+              </div>
+
+              <CodeBlock
+                language="tsx"
+                containerClassName="w-full overflow-hidden rounded-lg text-xs my-4"
+              >
+{`// src/lib/session.ts (Server-only data helper)
+import { cache } from "react";
+import { getContext } from "dinou/server";
+import { db } from "@/lib/db";
+
+// Memoized strictly for the lifetime of the active HTTP request
+export const getCurrentUser = cache(async () => {
+  const token = getContext().req.cookies.session_id;
+  if (!token) return null;
+  return await db.users.findBySessionToken(token);
+});
+
+// Now call await getCurrentUser() inside Dynamic layout.tsx, page.tsx,
+// and multiple sibling PPR <Suspense> holes — DB runs only ONCE per request!`}
+              </CodeBlock>
+            </section>
+
             {/* ============================================================ */}
             <section id="decision-guide" className="scroll-mt-20 pt-8 border-t">
               <h2 className="text-2xl font-bold tracking-tight border-b pb-2 mb-4">

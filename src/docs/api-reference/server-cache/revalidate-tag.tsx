@@ -77,13 +77,16 @@ export function RevalidateTagSection() {
             Unlike URL-bound invalidators, <code>revalidateTag()</code> resolves storage artifacts across all three segmentation axes in deterministic order:
             <ul className="list-disc pl-4 mt-2 space-y-1">
               <li>
-                <strong>1. Micro-ISR Slots (<code>&lt;DinouCacheSlot&gt;</code>):</strong> Matching cache slot payloads (by <code>id</code>, <code>tag</code>, or <code>tags</code>) are evicted first. If a matched slot resides inside a Static Shell (e.g. an unwrapped slot or a <code>&lt;Suspense&gt;</code> + <code>noDynamic()</code> slot on a <code>ppr = true</code> route), Dinou surgically splices the refreshed slot into the host page or layout shell (<code>onlyRefreshSlots: true</code>) without re-executing <code>page.tsx</code> / <code>layout.tsx</code> or resetting host ISR TTLs (<code>pageGeneratedAt</code> / <code>layoutGeneratedAt</code>).
+                <strong>1. Micro-ISR Slots (<code>&lt;DinouCacheSlot&gt;</code>):</strong> Matching cache slot payloads (by <code>id</code>, <code>tag</code>, or <code>tags</code>) are evicted first. If a matched slot resides inside a Static Shell (e.g. an unwrapped slot or a <code>&lt;Suspense&gt;</code> + <code>noDynamic()</code> slot on a <code>ppr = true</code> route), Dinou surgically splices the refreshed slot into the host page or layout shell (<code>onlyRefreshSlots: true</code>) without re-executing <code>page.tsx</code> / <code>layout.tsx</code> or resetting host ISR TTLs (<code>pageGeneratedAt</code> / <code>layoutGeneratedAt</code>). If slot regeneration throws an error, Dinou automatically rolls back to the last-known-good cached slot snapshot instead of leaving broken cache entries.
               </li>
               <li>
                 <strong>2. Segment Layouts (<code>layout_functions.ts</code>):</strong> Matched layouts execute <code>revalidateLayout()</code> in <strong>ancestor-first order</strong> (O(1) per segment), updating <code>layout.rsc</code> while child routes lazily re-compose their <code>index.html</code> on demand.
               </li>
               <li>
-                <strong>3. Route Pages (<code>page_functions.ts</code>):</strong> Matched routes (including dynamic routes like <code>/products/[id]</code>) execute <code>revalidatePage()</code>, regenerating <code>page.rsc</code> and <code>index.html</code> while composing with the freshly updated layout chain.
+                <strong>3. Route Pages (<code>page_functions.ts</code>):</strong> Matched routes (including dynamic routes like <code>/products/[id]</code>, route groups <code>(group)</code>, and 0-segment <code>[[...slug]]</code> routes) execute <code>revalidatePage()</code>, regenerating <code>page.rsc</code> and <code>index.html</code> while composing with the freshly updated layout chain.
+              </li>
+              <li>
+                <strong>Fast Discovery &amp; Client Router Sync:</strong> Tag lookups use an O(1) inverted tag index on <code>FileSystemStorage</code> / <code>MemoryStorage</code> and zero-<code>kv.get()</code> <code>kv.list()</code> metadata discovery on <code>CloudflareKVStorage</code>. When called inside a Server Function, Dinou automatically emits <code>X-Dinou-Revalidated</code> hints so the browser router purges matching client-side <code>pageCache</code> / <code>layoutCache</code> entries as well.
               </li>
             </ul>
           </AlertDescription>
