@@ -168,7 +168,7 @@ export default function Page() {
                     <tr>
                       <td className="p-3.5 font-semibold text-foreground">Node.js Standalone Binary</td>
                       <td className="p-3.5 font-mono">dinou build:node:compile</td>
-                      <td className="p-3.5 font-mono">./dist/server</td>
+                      <td className="p-3.5 font-mono">./dist/server <span className="text-muted-foreground">(Linux/macOS)</span> / .\dist\server.exe <span className="text-muted-foreground">(Windows)</span></td>
                     </tr>
                     <tr>
                       <td className="p-3.5 font-semibold text-foreground">Node.js (Pure Bun Build)</td>
@@ -178,7 +178,7 @@ export default function Page() {
                     <tr>
                       <td className="p-3.5 font-semibold text-foreground">Node.js Pure Standalone Binary</td>
                       <td className="p-3.5 font-mono">dinou build:node:pure:compile</td>
-                      <td className="p-3.5 font-mono">./dist/server</td>
+                      <td className="p-3.5 font-mono">./dist/server <span className="text-muted-foreground">(Linux/macOS)</span> / .\dist\server.exe <span className="text-muted-foreground">(Windows)</span></td>
                     </tr>
                     <tr>
                       <td className="p-3.5 font-semibold text-foreground">Netlify (Functions v2)</td>
@@ -203,7 +203,7 @@ export default function Page() {
                     <tr>
                       <td className="p-3.5 font-semibold text-foreground">Deno Standalone Binary</td>
                       <td className="p-3.5 font-mono">dinou build:deno:compile</td>
-                      <td className="p-3.5 font-mono">./dist/deno-server</td>
+                      <td className="p-3.5 font-mono">./dist/deno-server <span className="text-muted-foreground">(Linux/macOS)</span> / .\dist\deno-server.exe <span className="text-muted-foreground">(Windows)</span></td>
                     </tr>
                     <tr>
                       <td className="p-3.5 font-semibold text-foreground">Bun Runtime</td>
@@ -213,7 +213,7 @@ export default function Page() {
                     <tr>
                       <td className="p-3.5 font-semibold text-foreground">Bun Standalone Binary</td>
                       <td className="p-3.5 font-mono">dinou build:bun:compile / dinou build:bun:pure:compile</td>
-                      <td className="p-3.5 font-mono">./dist/server</td>
+                      <td className="p-3.5 font-mono">./dist/server <span className="text-muted-foreground">(Linux/macOS)</span> / .\dist\server.exe <span className="text-muted-foreground">(Windows)</span></td>
                     </tr>
                     <tr>
                       <td className="p-3.5 font-semibold text-foreground">Static HTML Export (SSG)</td>
@@ -268,17 +268,23 @@ dinou start:node`}
                     <h3 className="text-lg font-bold">3.2 Node Standalone Binary (build:node:compile)</h3>
                   </div>
                   <p>
-                    Uses <strong>Node.js</strong> to build your application and then compiles <code>.dinou/node/server.mjs</code> (including both RSC and SSR engines) into a single self-contained native executable at <code>dist/server</code> via Bun&apos;s standalone compiler:
+                    Uses <strong>Node.js</strong> to build your application and then compiles <code>.dinou/node/server.mjs</code> (including both RSC and SSR engines) into a single self-contained native executable at <code>dist/server</code> (or <code>dist/server.exe</code> on Windows) via Bun&apos;s standalone compiler:
                   </p>
                   <CodeBlock
                     language="bash"
                     containerClassName="w-full overflow-hidden rounded-lg"
                   >
-{`# Compile standalone binary for current OS (dist/server)
+{`# 1. Compile standalone binary for your current OS
 dinou build:node:compile
 
-# Run the single binary directly (no Node or Bun required on the production host!)
-./dist/server`}
+# 2. Start the server by executing the compiled binary (no Node or Bun required!)
+# Linux / macOS:
+./dist/server
+# (Optional custom port: PORT=8080 ./dist/server)
+
+# Windows (PowerShell / CMD):
+.\\dist\\server.exe
+# (Optional custom port in PowerShell: $env:PORT=8080; .\\dist\\server.exe)`}
                   </CodeBlock>
 
                   <p>
@@ -298,7 +304,7 @@ dinou build:node:compile
                         <tr>
                           <td className="p-3.5 font-mono text-foreground font-semibold">dinou build:node:compile</td>
                           <td className="p-3.5">Host Architecture (Default)</td>
-                          <td className="p-3.5 font-mono text-muted-foreground">dist/server</td>
+                          <td className="p-3.5 font-mono text-muted-foreground">dist/server (or dist/server.exe on Windows)</td>
                         </tr>
                         <tr>
                           <td className="p-3.5 font-mono text-foreground font-semibold">dinou build:node:compile:linux</td>
@@ -353,20 +359,29 @@ dinou start:node`}
                     <h3 className="text-lg font-bold">3.4 Pure Standalone Binary (build:node:pure:compile)</h3>
                   </div>
                   <p>
-                    Combines the <strong>100% Bun build pipeline</strong> with <strong>standalone native binary compilation</strong>:
+                    Combines the <strong>100% Bun build pipeline</strong> with <strong>standalone native binary compilation</strong>, emitting the executable at <code>dist/server</code> (or <code>dist/server.exe</code> on Windows). To start the server, simply execute the generated binary directly:
                   </p>
                   <CodeBlock
                     language="bash"
                     containerClassName="w-full overflow-hidden rounded-lg"
                   >
-{`# Compile standalone binary using 100% Bun pipeline
+{`# 1. Compile standalone binary using 100% Bun pipeline
 dinou build:node:pure:compile
 
-# Cross-compilation targets (also support :esbuild, :rollup, :webpack):
-dinou build:node:pure:compile:linux      # Linux x86_64
-dinou build:node:pure:compile:linux_arm  # Linux ARM64 (AWS Graviton)
-dinou build:node:pure:compile:mac        # Apple macOS (ARM64)
-dinou build:node:pure:compile:win        # Windows executable (.exe)`}
+# 2. Start the server by executing the compiled binary (no Node or Bun required!)
+# Linux / macOS:
+./dist/server
+# (Optional custom port: PORT=8080 ./dist/server)
+
+# Windows (PowerShell / CMD):
+.\\dist\\server.exe
+# (Optional custom port in PowerShell: $env:PORT=8080; .\\dist\\server.exe)
+
+# 3. Cross-compilation targets (also support :esbuild, :rollup, :webpack):
+dinou build:node:pure:compile:linux      # -> ./dist/server-linux     (Linux x86_64)
+dinou build:node:pure:compile:linux_arm  # -> ./dist/server-linux-arm (Linux ARM64 / AWS Graviton)
+dinou build:node:pure:compile:mac        # -> ./dist/server-mac       (macOS ARM64)
+dinou build:node:pure:compile:win        # -> .\\dist\\server-win.exe  (Windows x64)`}
                   </CodeBlock>
 
                   <div className="border rounded-xl p-4 bg-muted/20 not-prose text-xs text-muted-foreground space-y-2">
@@ -375,7 +390,7 @@ dinou build:node:pure:compile:win        # Windows executable (.exe)`}
                       Minimal Runtime Footprint
                     </div>
                     <p>
-                      At runtime, <code>dist/server</code> only needs <code>.dinou/dist2</code> (pre-rendered SSG cache) and <code>.dinou/dist3</code> (public static assets)—no <code>node_modules</code>, no <code>src/</code>, and no Node or Bun installation on the host. See <a href="#docker-pure-binary" className="text-primary underline">Section 9.1</a> for the production Docker recipe.
+                      At runtime, <code>dist/server</code> (or <code>dist\server.exe</code> on Windows) only needs <code>.dinou/dist2</code> (pre-rendered SSG cache) and <code>.dinou/dist3</code> (public static assets) in the working directory—no <code>node_modules</code>, no <code>src/</code>, and no Node or Bun installation on the host. See <a href="#docker-pure-binary" className="text-primary underline">Section 9.1</a> for the production Docker recipe.
                     </p>
                   </div>
                 </div>
@@ -568,21 +583,29 @@ dinou start:deno`}
                     <span>C. Zero-Dependency Standalone Binaries (<code>deno compile</code>)</span>
                   </div>
                   <p className="text-xs text-muted-foreground leading-relaxed">
-                    Package your Dinou app, V8, the Deno runtime, and embedded Deno KV support into a single executable:
+                    Package your Dinou app, V8, the Deno runtime, and embedded Deno KV support into a single executable at <code>dist/deno-server</code> (or <code>dist/deno-server.exe</code> on Windows) and start the server by running the binary directly:
                   </p>
                   <CodeBlock
                     language="bash"
                     containerClassName="w-full overflow-hidden rounded-lg"
                   >
-{`# Compile standalone binary for current OS
+{`# 1. Compile standalone binary for your current OS
 dinou build:deno:compile
-./dist/deno-server
 
-# Cross-compile for any target OS / architecture:
-dinou build:deno:compile:linux      # x86_64 Linux
-dinou build:deno:compile:linux_arm  # ARM64 Linux (AWS Graviton, Raspberry Pi)
-dinou build:deno:compile:mac        # Apple macOS (ARM64)
-dinou build:deno:compile:win        # Windows x64 (.exe)`}
+# 2. Start the server by executing the compiled binary (no Deno installation required!)
+# Linux / macOS:
+./dist/deno-server
+# (Optional custom port: PORT=8080 ./dist/deno-server)
+
+# Windows (PowerShell / CMD):
+.\\dist\\deno-server.exe
+# (Optional custom port in PowerShell: $env:PORT=8080; .\\dist\\deno-server.exe)
+
+# 3. Cross-compile for any target OS / architecture:
+dinou build:deno:compile:linux      # -> ./dist/deno-server-linux     (Linux x86_64)
+dinou build:deno:compile:linux_arm  # -> ./dist/deno-server-linux-arm (Linux ARM64 / AWS Graviton)
+dinou build:deno:compile:mac        # -> ./dist/deno-server-mac       (macOS ARM64)
+dinou build:deno:compile:win        # -> .\\dist\\deno-server-win.exe  (Windows x64)`}
                   </CodeBlock>
                 </div>
               </div>
@@ -592,7 +615,7 @@ dinou build:deno:compile:win        # Windows x64 (.exe)`}
             <section id="bun-runtime-compile" className="mt-12 scroll-mt-20">
               <h2>7. Bun Runtime &amp; Standalone Executables</h2>
               <p>
-                Run your application directly on <code>Bun.serve</code> with zero-copy <code>Bun.file()</code> static asset delivery (respecting <code>PORT</code>, <code>HOST</code>, and <code>IDLE_TIMEOUT</code>), or compile a native Bun executable:
+                Run your application directly on <code>Bun.serve</code> with zero-copy <code>Bun.file()</code> static asset delivery (respecting <code>PORT</code>, <code>HOST</code>, and <code>IDLE_TIMEOUT</code>), or compile a native Bun executable at <code>dist/server</code> (or <code>dist/server.exe</code> on Windows):
               </p>
               <CodeBlock
                 language="bash"
@@ -606,19 +629,25 @@ dinou start:bun
 dinou build:bun:pure
 dinou start:bun
 
-# 3. Standalone Bun single-file binary compilation
+# 3. Standalone Bun single-file binary compilation (or 100% Bun end-to-end with :pure)
 dinou build:bun:compile
-./dist/server
-
-# 4. Pure Bun standalone binary compilation (100% Bun end-to-end)
+# or:
 dinou build:bun:pure:compile
-./dist/server
 
-# Cross-compilation targets (also available for build:bun:pure:compile:*):
-dinou build:bun:compile:linux      # x86_64 Linux
-dinou build:bun:compile:linux_arm  # ARM64 Linux (AWS Graviton)
-dinou build:bun:compile:mac        # Apple macOS (Apple Silicon)
-dinou build:bun:compile:win        # Windows x64 (.exe)`}
+# Start the server by executing the compiled binary (no Bun or Node required!)
+# Linux / macOS:
+./dist/server
+# (Optional custom port: PORT=8080 ./dist/server)
+
+# Windows (PowerShell / CMD):
+.\\dist\\server.exe
+# (Optional custom port in PowerShell: $env:PORT=8080; .\\dist\\server.exe)
+
+# 4. Cross-compilation targets (also available for build:bun:pure:compile:*):
+dinou build:bun:compile:linux      # -> ./dist/server-linux     (Linux x86_64)
+dinou build:bun:compile:linux_arm  # -> ./dist/server-linux-arm (Linux ARM64 / AWS Graviton)
+dinou build:bun:compile:mac        # -> ./dist/server-mac       (macOS ARM64)
+dinou build:bun:compile:win        # -> .\\dist\\server-win.exe  (Windows x64)`}
               </CodeBlock>
             </section>
 
@@ -727,7 +756,7 @@ CMD ["./server"]`}
                     <h3 className="text-lg font-bold">9.2 Standard Node.js Multi-Stage Container</h3>
                   </div>
                   <p>
-                    Thanks to Dinou&apos;s <Link href="/docs/bundlers">Dual-Mode Vendoring</Link>, running <code>npm prune --omit=dev</code> strips development packages cleanly while keeping production startup instantaneous:
+                    Because Dinou compiles your app, plugins, and <code>dinou.config.ts</code> ahead of time into standard JavaScript (<code>.dinou/node/server.mjs</code>), running <code>npm prune --omit=dev</code> safely removes your project&apos;s development packages (<code>typescript</code>, <code>@types/*</code>, linters, test runners) from the final image. You can start the container with <code>npm run start:node</code> (or invoke <code>node .dinou/node/server.mjs</code> directly):
                   </p>
 
                   <CodeBlock
