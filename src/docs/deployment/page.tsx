@@ -756,7 +756,7 @@ CMD ["./server"]`}
                     <h3 className="text-lg font-bold">9.2 Standard Node.js Multi-Stage Container</h3>
                   </div>
                   <p>
-                    Thanks to Dinou&apos;s <Link href="/docs/bundlers">Dual-Mode Vendoring</Link>, running <code>npm prune --omit=dev</code> strips development packages cleanly while keeping production startup instantaneous:
+                    Because Dinou compiles your app, plugins, and <code>dinou.config.ts</code> ahead of time into standard JavaScript (<code>.dinou/node/server.mjs</code>), running <code>npm prune --omit=dev</code> safely removes your project&apos;s development packages (<code>typescript</code>, <code>@types/*</code>, linters, test runners) from the final image. You can start the container with <code>npm run start:node</code> (or invoke <code>node .dinou/node/server.mjs</code> directly):
                   </p>
 
                   <CodeBlock
