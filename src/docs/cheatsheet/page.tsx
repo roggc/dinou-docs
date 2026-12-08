@@ -1090,7 +1090,7 @@ export default function Page() {
                           (config: DinouConfig) =&gt; DinouConfig
                         </td>
                         <td className="py-2.5 px-3.5 text-muted-foreground">
-                          Type helper for <code>dinou.config.{`{ts,mjs,js,cjs}`}</code> (<code>reactCompiler</code>, <code>reactStrictMode</code>, <code>ppr</code>, <code>allowISG</code>, <code>storage</code>, <code>setupFiles</code>, <code>assetExtensions</code>, <code>security</code>, <code>plugins</code>).
+                          Type helper for <code>dinou.config.{`{ts,mjs,js,cjs}`}</code> (<code>reactCompiler</code>, <code>reactStrictMode</code>, <code>ppr</code>, <code>allowISG</code>, <code>htmlEtag</code>, <code>storage</code>, <code>setupFiles</code>, <code>assetExtensions</code>, <code>security</code>, <code>plugins</code>).
                         </td>
                         <td className="py-2.5 px-3.5 text-right">
                           <Link href="/docs/api-reference#defineconfig" className="text-primary hover:underline inline-flex items-center gap-1 font-medium">

@@ -29,13 +29,14 @@ const tocItems = [
   { id: "config-options", title: "3. Top-Level Configuration Options", level: 2 },
   { id: "ppr-option", title: "3.1 Global Partial Prerendering Default (ppr)", level: 3 },
   { id: "allow-isg-option", title: "3.2 Global ISG Default (allowISG)", level: 3 },
-  { id: "react-compiler-option", title: "3.3 React Compiler (reactCompiler)", level: 3 },
-  { id: "strict-mode-option", title: "3.4 React StrictMode (reactStrictMode)", level: 3 },
-  { id: "asset-extensions-option", title: "3.5 Custom Static Asset Extensions (assetExtensions)", level: 3 },
-  { id: "storage-option", title: "3.6 Storage Adapter (storage)", level: 3 },
-  { id: "setup-files-option", title: "3.7 Universal Setup Files (setupFiles)", level: 3 },
-  { id: "security-option", title: "3.8 Security & HTTP Hardening (security)", level: 3 },
-  { id: "plugins-option", title: "3.9 Plugins Array (plugins)", level: 3 },
+  { id: "html-etag-option", title: "3.3 Precomputed HTML ETag & 304 (htmlEtag)", level: 3 },
+  { id: "react-compiler-option", title: "3.4 React Compiler (reactCompiler)", level: 3 },
+  { id: "strict-mode-option", title: "3.5 React StrictMode (reactStrictMode)", level: 3 },
+  { id: "asset-extensions-option", title: "3.6 Custom Static Asset Extensions (assetExtensions)", level: 3 },
+  { id: "storage-option", title: "3.7 Storage Adapter (storage)", level: 3 },
+  { id: "setup-files-option", title: "3.8 Universal Setup Files (setupFiles)", level: 3 },
+  { id: "security-option", title: "3.9 Security & HTTP Hardening (security)", level: 3 },
+  { id: "plugins-option", title: "3.10 Plugins Array (plugins)", level: 3 },
   { id: "plugin-architecture", title: "4. Dinou Plugin Architecture", level: 2 },
   { id: "configure-server", title: "5. Low-Level Node Hook: configureServer", level: 2 },
   { id: "configure-server-context", title: "5.1 Context Parameters: server, isDev, use", level: 3 },
@@ -48,6 +49,7 @@ const tocItems = [
   { id: "context-server-functions", title: "6.4 Context Sharing with Server Functions", level: 3 },
   { id: "ssg-vs-runtime", title: "6.5 Build-Time SSG vs. Runtime Cached Pages", level: 3 },
   { id: "csp-nonce", title: "6.6 Deep Dive: Strict CSP & Per-Request Nonce", level: 3 },
+  { id: "html-etag-deep-dive", title: "6.7 Deep Dive: HTTP Caching, HTML ETag & CDN Cache-Control", level: 3 },
   { id: "execution-timeline", title: "7. Deep Dive: Execution Points (configureServer vs. onRequest)", level: 2 },
   { id: "universal-setup-files", title: "8. Compile-Time Setup Files (setupFiles)", level: 2 },
   { id: "setup-hierarchy", title: "8.1 Resolution & Precedence Hierarchy", level: 3 },
@@ -88,7 +90,7 @@ export default function Page() {
               </h1>
             </div>
             <p className="text-xl text-muted-foreground leading-relaxed">
-              Customize your Dinou application with <code>dinou.config.ts</code>, configure project-wide defaults for Partial Prerendering (<code>ppr</code>), Incremental Static Generation (<code>allowISG</code>), HTTP security hardening (<code>security</code>), the React Compiler, and custom static assets, attach low-level Node.js servers and WebSockets with <code>configureServer</code>, inject compile-time polyfills with <code>setupFiles</code>, and intercept HTTP requests across every runtime using Web Standards plugins.
+              Customize your Dinou application with <code>dinou.config.ts</code>, configure project-wide defaults for Partial Prerendering (<code>ppr</code>), Incremental Static Generation (<code>allowISG</code>), precomputed HTML <code>ETag</code> / <code>304</code> caching (<code>htmlEtag</code>), HTTP security hardening (<code>security</code>), the React Compiler, and custom static assets, attach low-level Node.js servers and WebSockets with <code>configureServer</code>, inject compile-time polyfills with <code>setupFiles</code>, and intercept HTTP requests across every runtime using Web Standards plugins.
             </p>
           </div>
 
@@ -170,6 +172,9 @@ export default defineConfig({
   // Project-wide Incremental Static Generation default on dynamic segments (defaults to true)
   allowISG: true,
 
+  // Precomputed weak ETag + 304 Not Modified on cached SSG/ISR HTML documents (defaults to true)
+  htmlEtag: true,
+
   // Automatic React Compiler optimization in production builds (defaults to true)
   reactCompiler: true,
 
@@ -223,7 +228,7 @@ export default defineConfig({
             <section id="config-options" className="mt-12 scroll-mt-20">
               <h2>3. Top-Level Configuration Options</h2>
               <p>
-                The <code>DinouConfig</code> interface provides nine top-level controls for rendering, compilation, assets, caching, HTTP security, and plugins:
+                The <code>DinouConfig</code> interface provides ten top-level controls for rendering, HTTP caching, compilation, assets, storage, security, and plugins:
               </p>
 
               {/* PPR Option */}
@@ -279,9 +284,38 @@ export default defineConfig({
                 </CodeBlock>
               </div>
 
+              {/* htmlEtag Option */}
+              <div id="html-etag-option" className="mt-8 space-y-3 scroll-mt-20">
+                <h3 className="text-lg font-bold">3.3 Precomputed HTML <code>ETag</code> &amp; <code>304</code> (<code>htmlEtag</code>)</h3>
+                <p>
+                  Controls whether Dinou emits precomputed RFC 9110 weak <code>ETag</code> headers, defaults to <code>Cache-Control: no-cache</code>, and serves zero-byte <code>304 Not Modified</code> responses on matching <code>If-None-Match</code> requests for eligible cached <strong>SSG / ISR / ISG HTML documents</strong>. <strong>Defaults to <code>true</code></strong> with <strong>zero per-request hashing overhead</strong> (<code>ETag</code> is computed once at write time and persisted in <code>metadata.json</code>).
+                </p>
+                <ul>
+                  <li>
+                    <strong>When omitted (or <code>true</code>):</strong> Eligible cached HTML documents emit <code>Cache-Control: no-cache</code> (or preserve any custom <code>Cache-Control</code> set in <code>onRequest</code>) + a precomputed weak <code>ETag</code> (<code>W/&quot;...&quot;</code>), answering unchanged hard reloads (<code>F5</code>) and CDN origin checks with a 0-byte <code>304 Not Modified</code>. Dynamic SSR, PPR, dev mode, non-<code>200</code> statuses, <code>Set-Cookie</code> responses, per-request CSP <code>nonce</code> pages, and explicit <code>no-store</code> routes are automatically excluded.
+                  </li>
+                  <li>
+                    <strong>When set to <code>false</code>:</strong> Disables HTML <code>ETag</code> / <code>304</code> globally and falls back to <code>Cache-Control: no-store, no-cache, must-revalidate</code> on cached HTML documents (unless overridden by a plugin).
+                  </li>
+                </ul>
+                <CodeBlock
+                  language="typescript"
+                  containerClassName="w-full overflow-hidden rounded-lg"
+                >
+{`// dinou.config.ts
+export default defineConfig({
+  // Enabled by default (true). Set to false to disable HTML ETag / 304 globally:
+  htmlEtag: false,
+});`}
+                </CodeBlock>
+                <p className="text-xs text-muted-foreground">
+                  <strong>Scope note (HTML documents only):</strong> <code>htmlEtag: false</code> applies exclusively to cached SSG/ISR HTML documents. Static assets (<code>public/*</code>, content-hashed JS/CSS chunks, and <code>/assets/*</code>) always retain their dedicated <code>ETag</code> + <code>304 Not Modified</code> pipeline. See <a href="#html-etag-deep-dive" className="text-blue-500 hover:underline font-medium">Section 6.7 Deep Dive: HTTP Caching, HTML ETag &amp; CDN Cache-Control</a> for a full explanation and CDN recipes.
+                </p>
+              </div>
+
               {/* React Compiler Option */}
               <div id="react-compiler-option" className="mt-8 space-y-3 scroll-mt-20">
-                <h3 className="text-lg font-bold">3.3 React Compiler (<code>reactCompiler</code>)</h3>
+                <h3 className="text-lg font-bold">3.4 React Compiler (<code>reactCompiler</code>)</h3>
                 <p>
                   Enables or disables automatic memoization via <code>babel-plugin-react-compiler</code> during production client builds across Esbuild, Rollup, and Webpack. <strong>Defaults to <code>true</code>.</strong> Individual components or hooks can also opt out locally with the <code>&quot;use no memo&quot;</code> directive. See <Link href="/docs/compiler">React Compiler</Link>.
                 </p>
@@ -299,7 +333,7 @@ export default defineConfig({
 
               {/* Strict Mode Option */}
               <div id="strict-mode-option" className="mt-8 space-y-3 scroll-mt-20">
-                <h3 className="text-lg font-bold">3.4 React StrictMode (<code>reactStrictMode</code>)</h3>
+                <h3 className="text-lg font-bold">3.5 React StrictMode (<code>reactStrictMode</code>)</h3>
                 <p>
                   Controls whether Dinou wraps your hydrated client tree in <code>&lt;React.StrictMode&gt;</code> during development. <strong>Defaults to <code>true</code>.</strong>
                 </p>
@@ -316,7 +350,7 @@ export default defineConfig({
 
               {/* Asset Extensions Option */}
               <div id="asset-extensions-option" className="mt-8 space-y-3 scroll-mt-20">
-                <h3 className="text-lg font-bold">3.5 Custom Static Asset Extensions (<code>assetExtensions</code>)</h3>
+                <h3 className="text-lg font-bold">3.6 Custom Static Asset Extensions (<code>assetExtensions</code>)</h3>
                 <p>
                   Extends Dinou&apos;s 26 built-in media and font formats with custom binary or data extensions (with or without a leading dot, such as <code>[&quot;glb&quot;, &quot;gltf&quot;, &quot;hdr&quot;, &quot;wasm&quot;]</code>). Custom extensions are emitted to <code>/assets/[name]-[8hex].[ext]</code> across RSC, SSR, Client Components, and CSS <code>url(...)</code> in all three bundlers, and Dinou automatically generates ambient TypeScript module declarations in <code>.dinou/types/assets.d.ts</code> (referenced from <code>.dinou/types/routes.d.ts</code>). See <Link href="/docs/assets">Static Assets</Link>.
                 </p>
@@ -333,7 +367,7 @@ export default defineConfig({
 
               {/* Storage Option */}
               <div id="storage-option" className="mt-8 space-y-3 scroll-mt-20">
-                <h3 className="text-lg font-bold">3.6 Storage Adapter (<code>storage</code>)</h3>
+                <h3 className="text-lg font-bold">3.7 Storage Adapter (<code>storage</code>)</h3>
                 <p>
                   Supplies a custom ISR, ISG, and 3D cache-slot persistence adapter (implementing <code>StorageAdapter</code> from <code>&quot;dinou/server&quot;</code>). When omitted, Dinou defaults to <code>FileSystemStorage</code> (Node.js &amp; Bun), <code>CloudflareKVStorage</code> / <code>MemoryStorage</code> (Cloudflare Workers), <code>DenoKVStorage</code> (Deno), or <code>MemoryStorage(&#123; hydrateFromDisk: true &#125;)</code> (Netlify Functions).
                 </p>
@@ -354,7 +388,7 @@ export default defineConfig({
 
               {/* Setup Files Option */}
               <div id="setup-files-option" className="mt-8 space-y-3 scroll-mt-20">
-                <h3 className="text-lg font-bold">3.7 Universal Setup Files (<code>setupFiles</code>)</h3>
+                <h3 className="text-lg font-bold">3.8 Universal Setup Files (<code>setupFiles</code>)</h3>
                 <p>
                   An array of module specifiers (supporting relative paths, extensionless paths, <code>tsconfig.json</code> aliases like <code>&quot;@/polyfills&quot;</code>, and npm package subpaths) injected at <strong>Line 1</strong> across every server compilation pass before any application code evaluates.
                 </p>
@@ -373,7 +407,7 @@ export default defineConfig({
               <div id="security-option" className="mt-8 space-y-3 scroll-mt-20">
                 <h3 className="text-lg font-bold flex items-center gap-2">
                   <ShieldCheck className="h-5 w-5 text-emerald-500" />
-                  <span>3.8 Security &amp; HTTP Hardening (<code>security</code>)</span>
+                  <span>3.9 Security &amp; HTTP Hardening (<code>security</code>)</span>
                 </h3>
                 <p>
                   Configures Dinou&apos;s built-in HTTP security guardrails for <Link href="/docs/server-functions">Server Functions</Link> (<code>POST /____server_function____</code>), reverse-proxy host resolution, and streaming payload limits via the <code>DinouSecurityConfig</code> object. Every setting uses safe production defaults out of the box so your app is protected even with zero configuration.
@@ -445,7 +479,7 @@ export default defineConfig({
 
               {/* Plugins Option */}
               <div id="plugins-option" className="mt-8 space-y-3 scroll-mt-20">
-                <h3 className="text-lg font-bold">3.9 Plugins Array (<code>plugins</code>)</h3>
+                <h3 className="text-lg font-bold">3.10 Plugins Array (<code>plugins</code>)</h3>
                 <p>
                   An ordered array of <code>DinouPlugin</code> objects executed sequentially during server bootstrap (<code>configureServer</code>) and on every runtime HTTP request (<code>onRequest</code>).
                 </p>
@@ -1061,6 +1095,270 @@ export async function ThemeNonceStyle({ css }: { css: string }) {
     <style nonce={cspNonce} dangerouslySetInnerHTML={{ __html: css }} />
   );
 }`,
+                        },
+                      ]}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Deep Dive: HTTP Caching, Precomputed HTML ETag & CDN Cache-Control */}
+              <div id="html-etag-deep-dive" className="mt-10 scroll-mt-20">
+                <div className="rounded-xl border border-indigo-500/25 bg-indigo-50/25 dark:bg-indigo-950/20 p-6 not-prose space-y-6">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 shrink-0">
+                      <Zap className="h-6 w-6" />
+                    </div>
+                    <div>
+                      <h3 className="text-lg font-bold text-foreground m-0">
+                        6.7 Deep Dive: HTTP Caching, Precomputed HTML <code>ETag</code> &amp; CDN <code>Cache-Control</code>
+                      </h3>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        How <code>Cache-Control</code>, weak <code>ETag</code>s, <code>If-None-Match</code>, and <code>304 Not Modified</code> work in Dinou with <code>O(1)</code> zero-hashing runtime cost.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* 1. How the 3 HTTP headers cooperate */}
+                  <div className="space-y-3">
+                    <h4 className="text-sm font-semibold text-foreground m-0">
+                      1. How <code>Cache-Control</code>, <code>ETag</code>, <code>If-None-Match</code> &amp; <code>304</code> Work Together
+                    </h4>
+                    <div className="grid gap-3 md:grid-cols-3 text-xs">
+                      <div className="p-4 rounded-lg border bg-background/80 space-y-1.5">
+                        <div className="font-semibold text-indigo-700 dark:text-indigo-400 font-mono">
+                          Cache-Control (Server &rarr; Client)
+                        </div>
+                        <p className="text-muted-foreground leading-relaxed">
+                          Tells browsers and CDNs <strong>whether</strong> they may store a copy and <strong>whether</strong> to check with the server before reusing it:
+                        </p>
+                        <ul className="list-disc pl-4 space-y-1 text-muted-foreground leading-relaxed">
+                          <li><code>no-store</code>: Never store anywhere (also disables browser <code>bfcache</code>). Essential for private/dynamic/cookie/CSP-nonce pages.</li>
+                          <li><strong><code>no-cache</code></strong> <em>(misleading name!)</em>: <strong>Does allow caching &amp; <code>bfcache</code></strong>, but requires checking with the origin before reusing.</li>
+                          <li><code>public, max-age=60, stale-while-revalidate=300</code>: Reuse for 60s without asking the origin, then revalidate conditionally.</li>
+                        </ul>
+                      </div>
+
+                      <div className="p-4 rounded-lg border bg-background/80 space-y-1.5">
+                        <div className="font-semibold text-blue-700 dark:text-blue-400 font-mono">
+                          ETag: W/&quot;...&quot; (Content Fingerprint)
+                        </div>
+                        <p className="text-muted-foreground leading-relaxed">
+                          A compact version fingerprint of the HTML document (e.g. <code>ETag: W/&quot;1163f-8a4c91f2e0b137a4&quot;</code>).
+                        </p>
+                        <p className="text-muted-foreground leading-relaxed">
+                          Dinou uses <strong>weak ETags (<code>W/&quot;...&quot;</code>)</strong> per RFC 9110 §8.8.3.2 so compression middleware or reverse proxies applying <code>gzip</code> / <code>brotli</code> stay 100% compliant without breaking <code>304</code> matches.
+                        </p>
+                      </div>
+
+                      <div className="p-4 rounded-lg border bg-background/80 space-y-1.5">
+                        <div className="font-semibold text-emerald-700 dark:text-emerald-400 font-mono">
+                          If-None-Match &rarr; 304 (0 Bytes)
+                        </div>
+                        <p className="text-muted-foreground leading-relaxed">
+                          On <code>F5</code> reload, external revisits, or CDN expiry, the browser sends back <code>If-None-Match: W/&quot;...&quot;</code> asking: <em>&ldquo;Only resend the HTML if it changed.&rdquo;</em>
+                        </p>
+                        <ul className="list-disc pl-4 space-y-1 text-muted-foreground leading-relaxed">
+                          <li><strong>Unchanged:</strong> Dinou replies <strong><code>304 Not Modified</code> (0 body bytes)</strong>—browser renders its stored copy immediately.</li>
+                          <li><strong>Changed (after <code>revalidate*()</code>, ISR expiry, or deploy):</strong> Dinou replies <code>200 OK</code> with fresh HTML and the new <code>ETag</code>.</li>
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 2. Why no-cache + ETag is the ideal default */}
+                  <div className="space-y-2.5">
+                    <h4 className="text-sm font-semibold text-foreground m-0">
+                      2. Why <code>Cache-Control: no-cache</code> + <code>ETag</code> Is Dinou&apos;s Default for Static / ISR HTML
+                    </h4>
+                    <div className="overflow-x-auto rounded-lg border border-border bg-card">
+                      <table className="w-full text-xs text-left">
+                        <thead className="bg-muted text-muted-foreground font-semibold">
+                          <tr>
+                            <th className="p-3">Default HTML Policy</th>
+                            <th className="p-3">Unchanged <code>F5</code> / Revisit</th>
+                            <th className="p-3">Freshness after <code>revalidate*()</code> / Deploy</th>
+                            <th className="p-3">Browser <code>bfcache</code></th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border text-muted-foreground">
+                          <tr>
+                            <td className="p-3 font-mono">Cache-Control: no-store</td>
+                            <td className="p-3">Re-downloads full HTML every time</td>
+                            <td className="p-3">Immediate</td>
+                            <td className="p-3">Disabled</td>
+                          </tr>
+                          <tr>
+                            <td className="p-3 font-mono">Cache-Control: max-age=3600</td>
+                            <td className="p-3">0 requests (local cache)</td>
+                            <td className="p-3"><strong className="text-amber-600 dark:text-amber-400">Stale risk:</strong> old HTML &amp; asset refs stay cached until <code>max-age</code> expires</td>
+                            <td className="p-3">Enabled</td>
+                          </tr>
+                          <tr className="bg-emerald-500/5">
+                            <td className="p-3 font-mono font-semibold text-emerald-700 dark:text-emerald-400">
+                              Cache-Control: no-cache + ETag (Default)
+                            </td>
+                            <td className="p-3 font-semibold text-foreground">
+                              Lightweight check &rarr; <code>304</code> (0 bytes)
+                            </td>
+                            <td className="p-3 font-semibold text-emerald-700 dark:text-emerald-400">
+                              Immediate (<code>200 OK</code> + fresh HTML + new <code>ETag</code>)
+                            </td>
+                            <td className="p-3 font-semibold text-emerald-700 dark:text-emerald-400">
+                              Enabled
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground leading-relaxed">
+                      <strong>SPA soft navigation note:</strong> In-app clicks via <code>&lt;Link&gt;</code>, <code>useRouter().push()</code>, and in-app Back/Forward already use Dinou&apos;s client-side <code>pageCache</code> / <code>layoutCache</code> (0 HTTP requests). HTML <code>ETag</code> / <code>304</code> complements that by optimizing hard loads (<code>F5</code>), cold tabs, external revisits, and CDN origin revalidations.
+                    </p>
+                  </div>
+
+                  {/* 3. Zero Per-Request Hashing */}
+                  <div className="p-4 rounded-lg border bg-background/80 text-xs text-muted-foreground space-y-1.5 leading-relaxed">
+                    <div className="font-semibold text-foreground">
+                      3. Zero Per-Request Hashing (<code>O(1)</code> Runtime Cost Across All Runtimes &amp; Storage Adapters)
+                    </div>
+                    <p>
+                      Instead of burning CPU re-hashing 50–100 KB HTML payloads on every incoming request, Dinou computes a deterministic, zero-dependency 64-bit weak ETag (<code>W/&quot;&lt;utf8ByteLengthHex&gt;-&lt;hash16Hex&gt;&quot;</code>) <strong>once at write time</strong>—during build-time SSG, first-hit ISG, <code>revalidatePage()</code> / <code>revalidatePath()</code> / <code>revalidateTag()</code>, lazy <code>revalidateLayout()</code> HTML re-composition, and background ISR—and persists it directly inside <code>metadata.json</code>. Every cache hit across <code>FileSystemStorage</code>, <code>MemoryStorage</code>, <code>CloudflareKVStorage</code>, <code>DenoKVStorage</code>, and <code>RedisStorage</code> performs <strong>0 hashing at request time</strong> and emits identical ETags across Node.js, Bun, Deno, and Cloudflare Workers.
+                    </p>
+                  </div>
+
+                  {/* 4. Default HTTP Caching Matrix & Automatic Safety Exclusions */}
+                  <div className="space-y-3">
+                    <h4 className="text-sm font-semibold text-foreground m-0">
+                      4. Default HTTP Caching Matrix &amp; Automatic Safety Exclusions
+                    </h4>
+                    <div className="overflow-x-auto rounded-lg border border-border bg-card">
+                      <table className="w-full text-xs text-left">
+                        <thead className="bg-muted text-muted-foreground font-semibold">
+                          <tr>
+                            <th className="p-3">Resource Type</th>
+                            <th className="p-3">Default <code>Cache-Control</code></th>
+                            <th className="p-3"><code>ETag</code> / <code>304</code></th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border text-muted-foreground">
+                          <tr>
+                            <td className="p-3 font-semibold text-foreground">Content-hashed chunks &amp; <code>/assets/*</code></td>
+                            <td className="p-3 font-mono">public, max-age=31536000, immutable</td>
+                            <td className="p-3">Yes (<code>stat</code>-based weak ETag)</td>
+                          </tr>
+                          <tr>
+                            <td className="p-3 font-semibold text-foreground">Unhashed <code>public/</code> files (<code>/robots.txt</code>, <code>/favicon.ico</code>)</td>
+                            <td className="p-3 font-mono">public, max-age=0, must-revalidate</td>
+                            <td className="p-3">Yes (<code>stat</code>-based weak ETag)</td>
+                          </tr>
+                          <tr className="bg-indigo-500/5">
+                            <td className="p-3 font-semibold text-indigo-700 dark:text-indigo-400">Eligible cached SSG / ISR / ISG HTML (<code>200 OK</code>)</td>
+                            <td className="p-3 font-mono font-semibold text-foreground">no-cache <span className="font-sans font-normal text-muted-foreground">(or custom plugin header)</span></td>
+                            <td className="p-3 font-semibold text-emerald-600 dark:text-emerald-400">Yes (precomputed weak ETag)</td>
+                          </tr>
+                          <tr>
+                            <td className="p-3 font-semibold text-foreground">Dynamic SSR, PPR, dev mode, non-<code>200</code>, <code>Set-Cookie</code>, CSP <code>nonce</code>, explicit <code>no-store</code>, or <code>htmlEtag: false</code></td>
+                            <td className="p-3 font-mono">no-store, no-cache, must-revalidate <span className="font-sans text-muted-foreground">(or custom plugin header)</span></td>
+                            <td className="p-3">No (automatically excluded)</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div className="p-3.5 rounded-lg border border-amber-500/30 bg-amber-50/50 dark:bg-amber-950/25 text-xs text-muted-foreground space-y-1.5 leading-relaxed">
+                      <div className="font-semibold text-amber-700 dark:text-amber-300">
+                        Automatic Safety Exclusions &amp; RFC 9110 <code>HEAD</code> Parity
+                      </div>
+                      <p>
+                        HTML <code>ETag</code> and <code>304</code> are <strong>automatically skipped</strong> in dev mode, during SSG builds, on Dynamic SSR or PPR routes, on methods other than <code>GET</code> / <code>HEAD</code>, on non-<code>200</code> statuses (<code>404</code>, <code>410</code>, <code>302</code>, <code>500</code>, <code>error.tsx</code>), whenever a per-request CSP <code>nonce</code> is active (across <code>context.cspNonce</code>, <code>Content-Security-Policy</code>, <code>-Report-Only</code>, or <code>x-nonce</code>—so a <code>304</code> can never serve a stale nonce), whenever response cookies are set (<code>res.cookie</code> / <code>clearCookie</code> / <code>Set-Cookie</code>), when a plugin sets <code>no-store</code>, or when <code>htmlEtag: false</code> is configured. <code>HEAD</code> requests on eligible cached routes return exact <code>ETag</code>, <code>Cache-Control</code>, and <code>Content-Length</code> (or <code>304 Not Modified</code> on matching <code>If-None-Match</code>) with 0 body bytes.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* 5. Customizing CDN Cache-Control & Opting Out */}
+                  <div className="space-y-2">
+                    <h4 className="text-sm font-semibold text-foreground m-0">
+                      5. Customizing <code>Cache-Control</code> for CDNs or Opting Out
+                    </h4>
+                    <p className="text-xs text-muted-foreground leading-relaxed">
+                      Set a custom <code>Cache-Control</code> header in an <code>onRequest</code> plugin to instruct CDNs (Cloudflare, CloudFront, Fastly, Nginx) to cache public pages for a time window. Dinou <strong>preserves your header verbatim</strong> and <strong>still attaches the precomputed <code>ETag</code></strong> (unless your header contains <code>no-store</code>, or you set a custom <code>ETag</code> header yourself—which Dinou also respects):
+                    </p>
+                    <TabbedCodeBlock
+                      containerClassName="w-full overflow-hidden rounded-lg"
+                      tabs={[
+                        {
+                          id: "cdn-plugin",
+                          label: "CDN Cache-Control in onRequest",
+                          language: "typescript",
+                          code: `// dinou.config.ts
+import { defineConfig } from "dinou";
+
+export default defineConfig({
+  plugins: [
+    {
+      name: "cdn-cache-headers",
+      onRequest(request, context) {
+        const method = request.method.toUpperCase();
+        if (method !== "GET" && method !== "HEAD") return;
+        if (context.req.isRscRequest) return; // HTML documents only (skip /____rsc_* SPA fetches)
+
+        const { pathname } = new URL(request.url);
+
+        // 1. Public marketing / blog pages:
+        //    Dinou keeps your Cache-Control verbatim AND attaches the precomputed ETag + 304 support
+        if (pathname === "/" || pathname.startsWith("/blog/")) {
+          context.res.setHeader(
+            "Cache-Control",
+            "public, max-age=60, stale-while-revalidate=300"
+          );
+          return;
+        }
+
+        // 2. Private routes:
+        //    Presence of \`no-store\` automatically suppresses HTML ETag and 304 responses
+        if (pathname.startsWith("/account")) {
+          context.res.setHeader("Cache-Control", "private, no-store");
+        }
+      },
+    },
+  ],
+});`,
+                        },
+                        {
+                          id: "http-wire",
+                          label: "Wire Exchange (200 -> 304)",
+                          language: "http",
+                          code: `# 1. First request to /blog/hello-world (with the CDN plugin above):
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+Cache-Control: public, max-age=60, stale-while-revalidate=300
+ETag: W/"4a2f-9c10ab34e5f12890"
+Content-Length: 18991
+
+# 2. After 60s, browser or CDN revalidates conditionally:
+GET /blog/hello-world HTTP/1.1
+If-None-Match: W/"4a2f-9c10ab34e5f12890"
+
+# 3a. If unchanged -> 0-byte 304 Not Modified!
+HTTP/1.1 304 Not Modified
+Cache-Control: public, max-age=60, stale-while-revalidate=300
+ETag: W/"4a2f-9c10ab34e5f12890"
+
+# 3b. If revalidated via revalidatePage()/revalidateTag()/ISR -> 200 OK + fresh HTML + new ETag`,
+                        },
+                        {
+                          id: "opt-out",
+                          label: "Disable Globally (htmlEtag: false)",
+                          language: "typescript",
+                          code: `// dinou.config.ts
+import { defineConfig } from "dinou";
+
+export default defineConfig({
+  // Reverts cached SSG/ISR HTML documents to Cache-Control: no-store, no-cache, must-revalidate
+  // with no HTML ETag or 304 responses.
+  // Note: static assets in public/ and /assets/* ALWAYS retain ETag + 304 support!
+  htmlEtag: false,
+});`,
                         },
                       ]}
                     />
