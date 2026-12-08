@@ -387,7 +387,7 @@ npm run dev`}
 │       └── [slug]/
 │           ├── page.tsx       # Dynamic segment (/docs/:slug)
 │           └── page_functions.ts # getStaticPaths, allowISG, validateParams & ISR
-├── dinou.config.ts            # Optional AOT config (ppr, allowISG, reactCompiler, assetExtensions, storage, security, plugins)
+├── dinou.config.ts            # Optional AOT config (ppr, allowISG, htmlEtag, reactCompiler, assetExtensions, storage, security, plugins)
 ├── dinou.setup.ts             # Optional Line-1 pre-boot setup / polyfills
 ├── .env / .env.local          # Server secrets & DINOU_PUBLIC_* client vars (auto-typed in routes.d.ts)
 ├── .dinou/                    # Auto-generated build outputs (dist1/2/3), types & contextual ./dinou (gitignored)

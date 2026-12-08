@@ -78,6 +78,14 @@ export function DefineConfigSection() {
                 </td>
               </tr>
               <tr>
+                <td className="p-3 font-mono font-semibold text-primary align-top">htmlEtag</td>
+                <td className="p-3 font-mono text-[11px] text-foreground align-top">boolean</td>
+                <td className="p-3 font-mono text-[11px] text-muted-foreground align-top">true</td>
+                <td className="p-3 align-top leading-relaxed">
+                  Enables precomputed RFC 9110 weak <code>ETag</code> headers (<code>W/&quot;...&quot;</code>), default <code>Cache-Control: no-cache</code>, and 0-byte <code>304 Not Modified</code> responses on matching <code>If-None-Match</code> requests for eligible cached SSG/ISR/ISG HTML documents with <code>O(1)</code> runtime cost (zero per-request hashing). Automatically excluded for Dynamic SSR, PPR, dev mode, non-<code>200</code> statuses, <code>Set-Cookie</code> responses, per-request CSP <code>nonce</code> pages, and explicit <code>no-store</code>. Applies to HTML documents only (static assets always retain <code>ETag</code> / <code>304</code>).
+                </td>
+              </tr>
+              <tr>
                 <td className="p-3 font-mono font-semibold text-primary align-top">storage</td>
                 <td className="p-3 font-mono text-[11px] text-foreground align-top">StorageAdapter</td>
                 <td className="p-3 font-mono text-[11px] text-muted-foreground align-top">Runtime default</td>
@@ -166,6 +174,7 @@ export default defineConfig({
   reactStrictMode: true,
   ppr: true,
   allowISG: true,
+  htmlEtag: true,
   assetExtensions: ["glb", "hdr", "wasm"],
   setupFiles: ["@/setup/polyfills"],
   security: {

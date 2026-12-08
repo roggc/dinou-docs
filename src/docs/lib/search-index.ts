@@ -3096,8 +3096,16 @@ export const docSearchIndex: DocSearchItem[] = [
     "kind": "section"
   },
   {
+    "id": "toc:/docs/plugins#html-etag-option",
+    "title": "3.3 Precomputed HTML ETag & 304 (htmlEtag)",
+    "href": "/docs/plugins#html-etag-option",
+    "section": "Styling, Assets & Config",
+    "pageTitle": "Plugins",
+    "kind": "section"
+  },
+  {
     "id": "toc:/docs/plugins#react-compiler-option",
-    "title": "3.3 React Compiler (reactCompiler)",
+    "title": "3.4 React Compiler (reactCompiler)",
     "href": "/docs/plugins#react-compiler-option",
     "section": "Styling, Assets & Config",
     "pageTitle": "Plugins",
@@ -3105,7 +3113,7 @@ export const docSearchIndex: DocSearchItem[] = [
   },
   {
     "id": "toc:/docs/plugins#strict-mode-option",
-    "title": "3.4 React StrictMode (reactStrictMode)",
+    "title": "3.5 React StrictMode (reactStrictMode)",
     "href": "/docs/plugins#strict-mode-option",
     "section": "Styling, Assets & Config",
     "pageTitle": "Plugins",
@@ -3113,7 +3121,7 @@ export const docSearchIndex: DocSearchItem[] = [
   },
   {
     "id": "toc:/docs/plugins#asset-extensions-option",
-    "title": "3.5 Custom Static Asset Extensions (assetExtensions)",
+    "title": "3.6 Custom Static Asset Extensions (assetExtensions)",
     "href": "/docs/plugins#asset-extensions-option",
     "section": "Styling, Assets & Config",
     "pageTitle": "Plugins",
@@ -3121,7 +3129,7 @@ export const docSearchIndex: DocSearchItem[] = [
   },
   {
     "id": "toc:/docs/plugins#storage-option",
-    "title": "3.6 Storage Adapter (storage)",
+    "title": "3.7 Storage Adapter (storage)",
     "href": "/docs/plugins#storage-option",
     "section": "Styling, Assets & Config",
     "pageTitle": "Plugins",
@@ -3129,7 +3137,7 @@ export const docSearchIndex: DocSearchItem[] = [
   },
   {
     "id": "toc:/docs/plugins#setup-files-option",
-    "title": "3.7 Universal Setup Files (setupFiles)",
+    "title": "3.8 Universal Setup Files (setupFiles)",
     "href": "/docs/plugins#setup-files-option",
     "section": "Styling, Assets & Config",
     "pageTitle": "Plugins",
@@ -3137,7 +3145,7 @@ export const docSearchIndex: DocSearchItem[] = [
   },
   {
     "id": "toc:/docs/plugins#security-option",
-    "title": "3.8 Security & HTTP Hardening (security)",
+    "title": "3.9 Security & HTTP Hardening (security)",
     "href": "/docs/plugins#security-option",
     "section": "Styling, Assets & Config",
     "pageTitle": "Plugins",
@@ -3145,7 +3153,7 @@ export const docSearchIndex: DocSearchItem[] = [
   },
   {
     "id": "toc:/docs/plugins#plugins-option",
-    "title": "3.9 Plugins Array (plugins)",
+    "title": "3.10 Plugins Array (plugins)",
     "href": "/docs/plugins#plugins-option",
     "section": "Styling, Assets & Config",
     "pageTitle": "Plugins",
@@ -3243,6 +3251,14 @@ export const docSearchIndex: DocSearchItem[] = [
     "id": "toc:/docs/plugins#csp-nonce",
     "title": "6.6 Deep Dive: Strict CSP & Per-Request Nonce",
     "href": "/docs/plugins#csp-nonce",
+    "section": "Styling, Assets & Config",
+    "pageTitle": "Plugins",
+    "kind": "section"
+  },
+  {
+    "id": "toc:/docs/plugins#html-etag-deep-dive",
+    "title": "6.7 Deep Dive: HTTP Caching, HTML ETag & CDN Cache-Control",
+    "href": "/docs/plugins#html-etag-deep-dive",
     "section": "Styling, Assets & Config",
     "pageTitle": "Plugins",
     "kind": "section"
