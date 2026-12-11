@@ -1756,6 +1756,59 @@ export function SearchResultsClient({ promise }: { promise: Promise<Product[]> }
   );
 }`,
                   },
+                  {
+                    id: "client-enhanced",
+                    label: "search-results-client.tsx (react-enhanced-suspense)",
+                    language: "tsx",
+                    code: `// Optional alternative: npm i react-enhanced-suspense
+// Unwraps the streamed Flight Promise via onSuccess with built-in timeouts & onError
+"use client";
+
+import { useState } from "react";
+import Suspense from "react-enhanced-suspense";
+
+export interface Product {
+  id: string;
+  name: string;
+  price: number;
+}
+
+export function SearchResultsClient({ promise }: { promise: Promise<Product[]> }) {
+  const [filterPrice, setFilterPrice] = useState(100);
+
+  return (
+    <div>
+      {/* Filter controls stay interactive immediately while results stream in */}
+      <input
+        type="range"
+        max={500}
+        value={filterPrice}
+        onChange={(e) => setFilterPrice(Number(e.target.value))}
+      />
+
+      <Suspense
+        fallback={<p className="text-muted-foreground">Searching catalog...</p>}
+        timeouts={[3000]}
+        timeoutFallbacks={[<p className="text-amber-600">Still searching...</p>]}
+        onError={(err) => <p className="text-destructive">Search failed: {err.message}</p>}
+        onSuccess={(products) => (
+          <ul>
+            {products
+              .filter((p) => p.price <= filterPrice)
+              .map((p) => (
+                <li key={p.id}>
+                  {p.name} - \${p.price}
+                </li>
+              ))}
+          </ul>
+        )}
+      >
+        {promise}
+      </Suspense>
+    </div>
+  );
+}`,
+                  },
                 ]}
               />
 
@@ -1763,6 +1816,7 @@ export function SearchResultsClient({ promise }: { promise: Promise<Product[]> }
                 <p>• <strong>Zero Waterfall:</strong> The server initiates the query before the client even finishes parsing JavaScript.</p>
                 <p>• <strong>Preserving 0ms PPR Shell:</strong> Reading <code>useSearchParams()</code> inside a child Server Component wrapped in <code>&lt;Suspense&gt;</code> (<code>SearchResultsLoader</code>) turns only that boundary into a dynamic PPR hole while keeping <code>&lt;SearchPage&gt;</code>&apos;s outer shell 100% static (<strong>0ms TTFB</strong>). Calling <code>useSearchParams()</code> at the top of <code>SearchPage</code> outside <code>&lt;Suspense&gt;</code> would opt the entire route into Dynamic Streaming SSR (<strong>Fast TTFB</strong>).</p>
                 <p>• <strong>Interactive State:</strong> The client component immediately has access to full client hooks (<code>useState</code>, <code>useMemo</code>) to filter or mutate UI state.</p>
+                <p>• <strong>Optional <code>react-enhanced-suspense</code> v6:</strong> Lets you unwrap the streamed <code>Promise</code> inline via <code>onSuccess</code> while adding progressive <code>timeouts</code> and declarative <code>onError</code> recovery without creating a separate inner component for <code>use(promise)</code>. (If you only pass <code>fallback</code> and <code>onSuccess</code> with no client-only props, it even renders as an RSC with 0 KB client JS.)</p>
                 <p>• <strong>Client-First Equivalent:</strong> If your entire <code>page.tsx</code> is a <code>&quot;use client&quot;</code> component, see <strong>Strategy 12 (<code>getProps</code> Promise ➔ Client <code>use()</code>)</strong> to initiate the promise in <code>page_functions.ts</code> instead.</p>
               </div>
             </section>
@@ -2040,12 +2094,69 @@ export default function DocumentEditorPage({
   );
 }`,
                   },
+                  {
+                    id: "page-enhanced",
+                    label: "page.tsx (react-enhanced-suspense)",
+                    language: "tsx",
+                    code: `// Optional alternative: npm i react-enhanced-suspense
+// Unwraps documentPromise declaratively via onSuccess + timeouts + onError
+"use client";
+
+import { useState } from "react";
+import Suspense from "react-enhanced-suspense";
+import type { PageProps } from "dinou";
+
+export interface DocumentSummary {
+  title: string;
+  initialBody: string;
+}
+
+function EditorCanvas({ doc }: { doc: DocumentSummary }) {
+  const [content, setContent] = useState(doc.initialBody);
+
+  return (
+    <textarea
+      className="w-full h-64 p-3 border rounded-lg font-mono text-sm"
+      value={content}
+      onChange={(e) => setContent(e.target.value)}
+    />
+  );
+}
+
+export default function DocumentEditorPage({
+  documentPromise,
+}: PageProps<"/editor/[docId]", { documentPromise: Promise<DocumentSummary> }>) {
+  return (
+    <div className="p-6 max-w-4xl mx-auto space-y-4">
+      {/* Toolbar & shell stream immediately without waiting for DB */}
+      <header className="flex items-center justify-between border-b pb-3">
+        <h1 className="text-xl font-bold">Collaborative Editor</h1>
+      </header>
+
+      <Suspense
+        fallback={<div className="h-64 rounded-lg bg-muted animate-pulse" />}
+        timeouts={[3000]}
+        timeoutFallbacks={[
+          <p className="text-sm text-amber-600">Still loading document...</p>,
+        ]}
+        onError={(err) => (
+          <p className="text-sm text-destructive">Failed to load document: {err.message}</p>
+        )}
+        onSuccess={(doc) => <EditorCanvas doc={doc} />}
+      >
+        {documentPromise}
+      </Suspense>
+    </div>
+  );
+}`,
+                  },
                 ]}
               />
 
               <div className="not-prose text-xs text-muted-foreground space-y-1.5 bg-slate-50 dark:bg-slate-900/40 p-3 rounded-lg border">
                 <p>• <strong>Unblocks TTFB in Client-First Pages:</strong> Eliminates the TTFB bottleneck of Strategy 11 while keeping <code>page.tsx</code> 100% <code>&quot;use client&quot;</code> and avoiding any client-side network waterfall.</p>
                 <p>• <strong>Optional 0ms PPR Shell:</strong> Switch <code>revalidate = 0</code> to <code>export const ppr = true</code> when you also want the outer Client Component shell pre-rendered statically at build time while the un-awaited <code>Promise</code> streams live as a Dynamic PPR Hole.</p>
+                <p>• <strong>Optional <code>react-enhanced-suspense</code> v6:</strong> Keeps <code>EditorCanvas</code> decoupled from <code>use(promise)</code> via <code>onSuccess</code> while adding progressive <code>timeouts</code> and declarative <code>onError</code> boundaries.</p>
                 <p>• <strong>Equivalent to Strategy 9:</strong> Achieves the exact same Flight Promise streaming as Strategy 9 (<code>RSC Promise ➔ Client use()</code>), using <code>page_functions.ts</code> (<code>getProps</code>) instead of a Server Component <code>page.tsx</code>.</p>
               </div>
             </section>
@@ -2142,11 +2253,69 @@ export function DashboardStatsWidget() {
   );
 }`,
                   },
+                  {
+                    id: "widget-enhanced",
+                    label: "stats-widget.tsx (react-enhanced-suspense)",
+                    language: "tsx",
+                    code: `// Optional alternative: npm i react-enhanced-suspense
+// Eliminates useState(promise) + StatsContent + use() while adding cache, retry & onError
+"use client";
+
+import Suspense from "react-enhanced-suspense";
+import { fetchDashboardStats } from "./server-functions";
+
+export function DashboardStatsWidget() {
+  return (
+    <div className="p-4 border rounded-xl space-y-3">
+      <h3 className="font-semibold text-sm">System Overview</h3>
+
+      <Suspense
+        resourceId="dashboard-stats"
+        cache
+        cacheTTL={60_000}
+        retry
+        retryCount={2}
+        retryDelay={500}
+        retryBackoff="exponential"
+        fallback={<p className="text-xs text-muted-foreground">Loading metrics over RPC...</p>}
+        timeouts={[3000]}
+        timeoutFallbacks={[
+          <p className="text-xs text-amber-600">Still loading metrics...</p>,
+        ]}
+        onError={(err, retry) => (
+          <div className="text-xs text-destructive space-y-1">
+            <p>Failed to load metrics: {err.message}</p>
+            <button type="button" onClick={retry} className="underline">
+              Retry
+            </button>
+          </div>
+        )}
+        onSuccess={(data) => (
+          <div className="grid grid-cols-2 gap-4">
+            <div className="p-3 border rounded-lg bg-card">
+              <span className="text-xs text-muted-foreground block">Total Users</span>
+              <strong className="text-xl">{data.count}</strong>
+            </div>
+            <div className="p-3 border rounded-lg bg-card">
+              <span className="text-xs text-muted-foreground block">Active Sessions</span>
+              <strong className="text-xl text-emerald-600">{data.active}</strong>
+            </div>
+          </div>
+        )}
+      >
+        {/* Omit { signal }: AbortSignal cannot be serialized across Flight RPC */}
+        {() => fetchDashboardStats()}
+      </Suspense>
+    </div>
+  );
+}`,
+                  },
                 ]}
               />
 
               <div className="not-prose text-xs text-muted-foreground space-y-1.5 bg-slate-50 dark:bg-slate-900/40 p-3 rounded-lg border">
                 <p>• <strong>Modern React 19 Ergonomics:</strong> Unrolls promises synchronously with <code>use()</code> inside <code>&lt;Suspense&gt;</code>. Eliminates legacy <code>useEffect</code> lifecycle hooks, manual loading flags (<code>isLoading</code>, <code>error</code>), and fetch boilerplate.</p>
+                <p>• <strong>Optional <code>react-enhanced-suspense</code> v6:</strong> Replaces <code>useState(() =&gt; fn())</code> and the inner <code>use(promise)</code> wrapper with a single declarative <code>resourceId</code> boundary supporting O(1) LRU client caching (<code>cache</code> / <code>cacheTTL</code>), exponential <code>retry</code>, progressive <code>timeouts</code>, one-click <code>onError(err, retry)</code>, and surgical refetches via <code>cacheAPI.invalidate(&quot;dashboard-stats&quot;)</code> (see <Link href="/docs/pattern#react-enhanced-suspense" className="underline underline-offset-2 font-medium text-foreground">The Dinou Pattern</Link>).</p>
                 <p>• <strong>Network Round Trip:</strong> Supported and idiomatic for client widgets, but incurs a second client-side HTTP round trip after hydration. When you control the parent route, prefer <strong>Strategy 9 (RSC Promise)</strong> or <strong>Strategy 12 (<code>getProps</code> Promise)</strong> to initiate the promise on the server and eliminate the extra round trip.</p>
               </div>
             </section>
@@ -2235,7 +2404,8 @@ export function AddToCartButton({ productId }: { productId: string }) {
               />
 
               <div className="not-prose text-xs text-muted-foreground space-y-1.5 bg-slate-50 dark:bg-slate-900/40 p-3 rounded-lg border">
-                <p>• <strong>Strict Mutation Rule:</strong> Invoke <strong>mutative</strong> <Link href="/docs/server-functions" className="underline underline-offset-2 font-medium text-foreground">Server Functions</Link> (database writes, cookie updates, <Link href="/docs/revalidation" className="underline underline-offset-2 font-medium text-foreground"><code>revalidatePage</code> / <code>revalidateLayout</code> / <code>revalidatePath</code> / <code>revalidateTag</code></Link>, <code>redirect</code>) exclusively from event handlers, <code>&lt;form action&gt;</code>, or <code>startTransition</code>—never during rendering. In Client Components, read-only Server Functions must also never be called bare in the render body without memoizing via <code>useState(() =&gt; fn())</code> (Strategy 13), or every render will spawn a new RPC request loop.</p>
+                <p>• <strong>Strict Mutation Rule:</strong> Invoke <strong>mutative</strong> <Link href="/docs/server-functions" className="underline underline-offset-2 font-medium text-foreground">Server Functions</Link> (database writes, cookie updates, <Link href="/docs/revalidation" className="underline underline-offset-2 font-medium text-foreground"><code>revalidatePage</code> / <code>revalidateLayout</code> / <code>revalidatePath</code> / <code>revalidateTag</code></Link>, <code>redirect</code>) exclusively from event handlers, <code>&lt;form action&gt;</code>, or <code>startTransition</code>—never during rendering. In Client Components, read-only Server Functions must also never be called bare in the render body without memoizing via <code>useState(() =&gt; fn())</code> or a <code>react-enhanced-suspense</code> <code>resourceId</code> boundary (Strategy 13), or every render will spawn a new RPC request loop.</p>
+                <p>• <strong>Surgical Client Widget Refresh:</strong> Alongside server-side <code>revalidateTag(&quot;cart&quot;)</code>, you can refresh mounted client widgets without reloading the route using <Link href="/docs/pattern" className="underline underline-offset-2 font-medium text-foreground">The Dinou Pattern</Link> — either via a headless store updater or by calling <code>cacheAPI.invalidate(&quot;cart&quot;)</code> (or returning <code>&lt;Invalidate resourceId=&quot;cart&quot; /&gt;</code>) with <Link href="/docs/pattern#react-enhanced-suspense" className="underline underline-offset-2 font-medium text-foreground"><code>react-enhanced-suspense</code> v6</Link>.</p>
                 <p>• <strong>Type Safety:</strong> Arguments and return types are inferred end-to-end between client and server without manual fetch boilerplate.</p>
               </div>
             </section>

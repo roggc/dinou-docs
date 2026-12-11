@@ -2349,6 +2349,38 @@ export const docSearchIndex: DocSearchItem[] = [
     "kind": "section"
   },
   {
+    "id": "toc:/docs/pattern#react-enhanced-suspense",
+    "title": "Zero-Store Option: react-enhanced-suspense v6",
+    "href": "/docs/pattern#react-enhanced-suspense",
+    "section": "Data, Rendering & Server",
+    "pageTitle": "The Dinou Pattern",
+    "kind": "section"
+  },
+  {
+    "id": "toc:/docs/pattern#res-implementation",
+    "title": "Complete Walkthrough (<Invalidate /> + cacheAPI)",
+    "href": "/docs/pattern#res-implementation",
+    "section": "Data, Rendering & Server",
+    "pageTitle": "The Dinou Pattern",
+    "kind": "section"
+  },
+  {
+    "id": "toc:/docs/pattern#res-mutation-options",
+    "title": "Mutation Triggers: useActionState vs. EnhancedSuspense",
+    "href": "/docs/pattern#res-mutation-options",
+    "section": "Data, Rendering & Server",
+    "pageTitle": "The Dinou Pattern",
+    "kind": "section"
+  },
+  {
+    "id": "toc:/docs/pattern#res-caching-tips",
+    "title": "Caching, Multi-Resource & SSR Rules",
+    "href": "/docs/pattern#res-caching-tips",
+    "section": "Data, Rendering & Server",
+    "pageTitle": "The Dinou Pattern",
+    "kind": "section"
+  },
+  {
     "id": "toc:/docs/pattern#comparison",
     "title": "Comparison & Key Advantages",
     "href": "/docs/pattern#comparison",

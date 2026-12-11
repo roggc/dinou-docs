@@ -23,6 +23,9 @@ import {
   ShieldCheck,
   ArrowRight,
   Code2,
+  Package,
+  CheckCircle2,
+  AlertTriangle,
 } from "lucide-react";
 import { CodeBlock } from "@/docs/components/code-block";
 import { TabbedCodeBlock } from "@/docs/components/tabbed-code-block";
@@ -40,6 +43,10 @@ const tocItems = [
   { id: "step-5-display", title: "5. Display Component", level: 3 },
   { id: "step-6-page", title: "6. Putting It All Together in the Page", level: 3 },
   { id: "zero-dependency", title: "Zero-Dependency Option (useSyncExternalStore)", level: 2 },
+  { id: "react-enhanced-suspense", title: "Zero-Store Option: react-enhanced-suspense v6", level: 2 },
+  { id: "res-implementation", title: "Complete Walkthrough (<Invalidate /> + cacheAPI)", level: 3 },
+  { id: "res-mutation-options", title: "Mutation Triggers: useActionState vs. EnhancedSuspense", level: 3 },
+  { id: "res-caching-tips", title: "Caching, Multi-Resource & SSR Rules", level: 3 },
   { id: "comparison", title: "Comparison & Key Advantages", level: 2 },
 ];
 
@@ -84,7 +91,10 @@ export default function Page() {
             </div>
             <p className="text-xl text-muted-foreground leading-relaxed">
               Combine Server Functions, Headless Client Updaters, and React 19 primitives
-              (<code>use()</code> and <code>&lt;Suspense&gt;</code>) with your global store (such as <strong>Zustand</strong>)
+              (<code>use()</code> and <code>&lt;Suspense&gt;</code>) with your global store (such as <strong>Zustand</strong>), native <code>useSyncExternalStore</code>, or zero-store{" "}
+              <a href="#react-enhanced-suspense" className="text-primary hover:underline font-medium">
+                <code>react-enhanced-suspense</code> v6
+              </a>{" "}
               for surgical, zero-layout-shift reactivity &mdash; without route-wide reloads or lost input focus.
             </p>
           </div>
@@ -726,6 +736,353 @@ export function useNativeTasksKey(): number {
               </p>
             </section>
 
+            {/* Zero-Store Alternative: react-enhanced-suspense v6 */}
+            <section id="react-enhanced-suspense" className="mt-12 pt-8 border-t scroll-mt-20">
+              <div className="flex items-center gap-2.5 flex-wrap mb-2">
+                <h2 className="m-0">
+                  Zero-Store Option: <code>react-enhanced-suspense</code> v6
+                </h2>
+                <Badge
+                  variant="outline"
+                  className="font-mono text-xs text-purple-700 dark:text-purple-300 border-purple-500/30 bg-purple-50/60 dark:bg-purple-950/30"
+                >
+                  Optional Companion (React 19)
+                </Badge>
+              </div>
+              <p className="mt-3">
+                While the pure React 19 + Zustand (or <code>useSyncExternalStore</code>) implementation above requires zero extra Suspense abstractions, you can eliminate the global store, manual <code>tasksKey</code> counters, <code>useEffect</code> refetch wiring, and custom <code>use(promise)</code> stream wrappers altogether by pairing The Dinou Pattern with{" "}
+                <a
+                  href="https://www.npmjs.com/package/react-enhanced-suspense"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-primary hover:underline font-medium"
+                >
+                  <code>react-enhanced-suspense</code> v6
+                </a>.
+              </p>
+              <p>
+                Instead of building a dedicated store slice and updater component for every resource, you write <strong>one generic headless <code>&lt;Invalidate resourceId=&#123;...&#125; /&gt;</code> component</strong> for your entire app. When a Server Function completes a mutation, it returns <code>&lt;Invalidate /&gt;</code> over Flight RPC, which invokes <code>cacheAPI.invalidate(resourceId)</code> inside <code>startTransition</code> &mdash; smoothly refreshing every mounted <code>&lt;Suspense resourceId=&#123;...&#125;&gt;</code> consumer in place, with built-in <strong>error recovery (<code>onError</code>)</strong>, <strong>automatic retries</strong>, <strong>progressive timeout fallbacks</strong>, and <strong>optional O(1) LRU caching</strong>.
+              </p>
+
+              <div className="not-prose my-4">
+                <CodeBlock
+                  language="bash"
+                  containerClassName="w-full overflow-hidden rounded-lg"
+                >
+{`npm install react-enhanced-suspense`}
+                </CodeBlock>
+              </div>
+
+              {/* Sub-section: Complete Walkthrough */}
+              <div id="res-implementation" className="mt-8 scroll-mt-20">
+                <h3>Complete Walkthrough (<code>&lt;Invalidate /&gt;</code> + <code>cacheAPI</code>)</h3>
+                <p>
+                  Compare this with the 6-step pure React 19 implementation above: no Zustand store, no <code>tasksKey</code> counter, no <code>useEffect</code> refetch hook, and no <code>TasksStream</code> wrapper calling <code>use(promise)</code>. Switch tabs to inspect every file:
+                </p>
+
+                <div className="not-prose my-4">
+                  <TabbedCodeBlock
+                    defaultTab="invalidate"
+                    containerClassName="w-full overflow-hidden rounded-lg"
+                    tabs={[
+                      {
+                        id: "invalidate",
+                        label: "src/components/invalidate.tsx",
+                        language: "tsx",
+                        code: `// One reusable headless updater for your entire application
+"use client";
+import { startTransition, useEffect, useRef } from "react";
+import { cacheAPI, type ResourceId } from "react-enhanced-suspense";
+
+export function Invalidate({ resourceId }: { resourceId: ResourceId }) {
+  const ranRef = useRef(false);
+
+  useEffect(() => {
+    // Guard against React StrictMode double-effects in development
+    if (ranRef.current) return;
+    ranRef.current = true;
+
+    // Wrapping in startTransition keeps existing UI visible while refetching
+    startTransition(() => {
+      cacheAPI.invalidate(resourceId);
+    });
+  }, [resourceId]);
+
+  return null; // 0 DOM nodes emitted, 0 layout shift
+}`,
+                      },
+                      {
+                        id: "server-fn",
+                        label: "src/server-functions/pattern-demo.tsx",
+                        language: "tsx",
+                        code: `"use server";
+import type { ReactNode } from "react";
+import { Invalidate } from "../components/invalidate";
+import PatternTasksList from "../components/pattern-tasks-list";
+import { tasksDb } from "./db";
+
+// Option A (Recommended): React 19 useActionState Server Action
+export async function addPatternTaskAction(
+  _prevState: ReactNode,
+  formData: FormData
+): Promise<ReactNode> {
+  const trimmed = String(formData.get("text") ?? "").trim();
+  if (!trimmed) {
+    return <p role="alert" className="text-sm text-destructive">Task cannot be empty.</p>;
+  }
+
+  const id = Math.random().toString(36).substring(2, 9);
+  tasksDb.unshift({
+    id,
+    text: trimmed,
+    createdAt: new Date().toLocaleTimeString(),
+  });
+
+  // Stream optional user feedback + headless invalidation over Flight RPC!
+  // Unique key ensures every mutation triggers a fresh <Invalidate /> mount.
+  return (
+    <>
+      <p className="text-xs text-emerald-600">Task added!</p>
+      <Invalidate key={id} resourceId="tasks" />
+    </>
+  );
+}
+
+// Option B: Direct Server Function for declarative <Suspense> mutations
+export async function addPatternTask(text: string): Promise<ReactNode> {
+  const trimmed = text.trim();
+  if (!trimmed) throw new Error("Task cannot be empty.");
+
+  const id = Math.random().toString(36).substring(2, 9);
+  tasksDb.unshift({
+    id,
+    text: trimmed,
+    createdAt: new Date().toLocaleTimeString(),
+  });
+
+  return <Invalidate key={id} resourceId="tasks" />;
+}
+
+// Server query function returning streamed JSX (RSC or Client Component)
+export async function fetchPatternTasks(): Promise<ReactNode> {
+  return <PatternTasksList tasks={[...tasksDb]} />;
+}`,
+                      },
+                      {
+                        id: "form-action-state",
+                        label: "add-task-form.tsx (Option A: useActionState)",
+                        language: "tsx",
+                        code: `// Recommended default: React 19 useActionState for mutations
+"use client";
+import { useActionState, type ReactNode } from "react";
+import { addPatternTaskAction } from "../server-functions/pattern-demo";
+
+export function AddTaskForm() {
+  const [result, formAction, isPending] = useActionState<ReactNode, FormData>(
+    addPatternTaskAction,
+    null
+  );
+
+  return (
+    <div className="space-y-2">
+      <form action={formAction} className="flex gap-2">
+        <input
+          name="text"
+          type="text"
+          placeholder="New task..."
+          disabled={isPending}
+          className="input"
+          required
+        />
+        <button type="submit" disabled={isPending} className="btn-primary">
+          {isPending ? "Adding..." : "Add Task"}
+        </button>
+      </form>
+
+      {/* Renders server feedback + mounts headless <Invalidate key={id} /> */}
+      {result}
+    </div>
+  );
+}`,
+                      },
+                      {
+                        id: "form-suspense",
+                        label: "add-task-form.tsx (Option B: EnhancedSuspense)",
+                        language: "tsx",
+                        code: `// Alternative: Declarative mutation using EnhancedSuspense
+// Gains built-in fallback, timeouts, retry, and onError(error, retry)
+"use client";
+import { useState } from "react";
+import Suspense from "react-enhanced-suspense";
+import { addPatternTask } from "../server-functions/pattern-demo";
+
+export function AddTaskFormSuspense() {
+  const [text, setText] = useState("");
+  // Keep submission strictly in local state so a remount never replays a write
+  const [submission, setSubmission] = useState<{ id: number; text: string } | null>(null);
+
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    setSubmission({ id: Date.now(), text: trimmed });
+    setText("");
+  }
+
+  return (
+    <div className="space-y-2">
+      <form onSubmit={handleSubmit} className="flex gap-2">
+        <input
+          type="text"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="New task..."
+          className="input"
+        />
+        <button type="submit" disabled={!text.trim()} className="btn-primary">
+          Add Task
+        </button>
+      </form>
+
+      {submission && (
+        <Suspense
+          resourceId={["add-task", submission.id]}
+          fallback={<p className="text-xs text-muted-foreground">Saving...</p>}
+          timeouts={[3000]}
+          timeoutFallbacks={[<p className="text-xs text-amber-600">Still saving...</p>]}
+          onError={(err, retry) => (
+            <div role="alert" className="text-xs text-destructive flex items-center gap-2">
+              <span>Failed: {err.message}</span>
+              <button type="button" onClick={retry} className="underline">
+                Retry
+              </button>
+            </div>
+          )}
+        >
+          {/* Omit { signal }: AbortSignal is not serializable over Flight RPC */}
+          {() => addPatternTask(submission.text)}
+        </Suspense>
+      )}
+    </div>
+  );
+}`,
+                      },
+                      {
+                        id: "page",
+                        label: "src/page.tsx (Declarative Consumer)",
+                        language: "tsx",
+                        code: `"use client";
+import Suspense from "react-enhanced-suspense";
+import { AddTaskForm } from "./components/add-task-form";
+import { fetchPatternTasks } from "./server-functions/pattern-demo";
+
+export default function Page() {
+  return (
+    <div className="space-y-6">
+      {/* 1. Mutation Form (never loses focus or resets unrelated state) */}
+      <AddTaskForm />
+
+      {/* 2. Declarative Query: no store, no useEffect, no use(promise) wrapper! */}
+      {/*    Automatically refetches whenever <Invalidate resourceId="tasks" /> mounts */}
+      <Suspense
+        resourceId="tasks"
+        fallback={<p className="text-sm text-muted-foreground">Loading tasks...</p>}
+        timeouts={[3000]}
+        timeoutFallbacks={[
+          <p className="text-sm text-amber-600">Still loading tasks, hang tight...</p>,
+        ]}
+        onError={(err, retry) => (
+          <div className="p-3 rounded-lg border border-destructive/30 text-sm space-y-2">
+            <p className="text-destructive">Failed to load tasks: {err.message}</p>
+            <button type="button" onClick={retry} className="btn-secondary text-xs">
+              Try again
+            </button>
+          </div>
+        )}
+      >
+        {() => fetchPatternTasks()}
+      </Suspense>
+    </div>
+  );
+}`,
+                      },
+                    ]}
+                  />
+                </div>
+              </div>
+
+              {/* Sub-section: Option A vs Option B */}
+              <div id="res-mutation-options" className="mt-8 scroll-mt-20">
+                <h3>Mutation Triggers: <code>useActionState</code> vs. <code>EnhancedSuspense</code></h3>
+                <p>
+                  For <strong>reads</strong>, <code>EnhancedSuspense</code> shines unambiguously. For <strong>writes (mutations)</strong>, you can pair <code>&lt;Invalidate /&gt;</code> with either React 19&apos;s native <code>useActionState</code> or a declarative <code>EnhancedSuspense</code> boundary &mdash; choose based on your form needs:
+                </p>
+                <div className="grid gap-4 md:grid-cols-2 not-prose my-4 text-xs">
+                  <div className="rounded-lg border border-emerald-500/30 bg-emerald-50/40 dark:bg-emerald-950/15 p-4 space-y-2">
+                    <div className="font-semibold text-sm text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
+                      <CheckCircle2 className="h-4 w-4 shrink-0" />
+                      <span>Option A: React 19 <code>useActionState</code> (Recommended Default)</span>
+                    </div>
+                    <ul className="list-disc pl-4 space-y-1.5 text-muted-foreground leading-relaxed">
+                      <li><strong>Strictly event-driven:</strong> Executes only when the user submits the form &mdash; zero risk of accidentally re-running a non-idempotent write on component remount.</li>
+                      <li><strong>Native <code>isPending</code> flag:</strong> Easily disable inputs and submit buttons while the Server Action is in flight.</li>
+                      <li><strong>Clean JSX result channel:</strong> Rendering <code>&#123;result&#125;</code> directly mounts both user feedback (toasts/validation) and <code>&lt;Invalidate key=&#123;id&#125; /&gt;</code>.</li>
+                    </ul>
+                  </div>
+
+                  <div className="rounded-lg border border-purple-500/30 bg-purple-50/40 dark:bg-purple-950/15 p-4 space-y-2">
+                    <div className="font-semibold text-sm text-purple-700 dark:text-purple-300 flex items-center gap-2">
+                      <Sparkles className="h-4 w-4 shrink-0" />
+                      <span>Option B: Declarative <code>EnhancedSuspense</code> Mutation</span>
+                    </div>
+                    <ul className="list-disc pl-4 space-y-1.5 text-muted-foreground leading-relaxed">
+                      <li><strong>One primitive for reads &amp; writes:</strong> Automatically gains <code>fallback</code>, progressive <code>timeouts</code>, exponential <code>retry</code>, and one-click <code>onError(err, retry)</code>.</li>
+                      <li><strong>Trade-off &mdash; no external <code>isPending</code>:</strong> Loading state renders inside the Suspense fallback rather than as a boolean prop on sibling buttons.</li>
+                      <li><strong>Local state rule:</strong> Keep <code>submission</code> strictly in local component state (never in URL/global state) and avoid enabling <code>cache</code> on non-idempotent writes.</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+
+              {/* Sub-section: Caching, Multi-Resource & SSR Rules */}
+              <div id="res-caching-tips" className="mt-8 scroll-mt-20">
+                <h3>Caching, Multi-Resource Invalidation &amp; SSR Rules</h3>
+                <div className="space-y-3 not-prose my-4 text-xs">
+                  <div className="rounded-lg border bg-card p-3.5 space-y-1.5">
+                    <div className="font-semibold text-foreground flex items-center gap-2">
+                      <Package className="h-3.5 w-3.5 text-purple-500" />
+                      <span><code>resourceId</code> Alone vs. <code>resourceId</code> + <code>cache</code></span>
+                    </div>
+                    <p className="text-muted-foreground leading-relaxed">
+                      <code>cacheAPI.invalidate(resourceId)</code> triggers a live refetch on every mounted <code>&lt;Suspense resourceId=&#123;...&#125;&gt;</code> <strong>even when <code>cache</code> is omitted (<code>false</code>)</strong>. Leaving <code>cache</code> off fetches fresh on remount while still deduplicating unrelated parent re-renders. Adding <code>cache</code> (optionally with <code>cacheTTL=&#123;60_000&#125;</code> and <code>cacheVersion</code>) enables an O(1) LRU in-memory cache with synchronous zero-flicker hits across remounts and sibling in-flight deduplication &mdash; and stays SSR-safe by default (server caching is disabled unless explicitly opted in).
+                    </p>
+                  </div>
+
+                  <div className="rounded-lg border bg-card p-3.5 space-y-1.5">
+                    <div className="font-semibold text-foreground flex items-center gap-2">
+                      <Layers className="h-3.5 w-3.5 text-blue-500" />
+                      <span>Multi-Resource Invalidation &amp; Structured Keys</span>
+                    </div>
+                    <p className="text-muted-foreground leading-relaxed">
+                      <code>resourceId</code> accepts structured arrays and objects (e.g. <code>resourceId=&#123;[&quot;tasks&quot;, &#123; filter, page &#125;]&#125;</code>) serialized deterministically regardless of object key order, automatically preventing stale race conditions when filters change. A single mutation can also return multiple headless invalidators (e.g. <code>&lt;Invalidate key=&#123;...&#125; resourceId=&quot;tasks&quot; /&gt;</code> alongside <code>&lt;Invalidate key=&#123;...&#125; resourceId=&quot;stats&quot; /&gt;</code>) to refresh independent widgets across the page in one roundtrip.
+                    </p>
+                  </div>
+
+                  <div className="rounded-lg border border-amber-500/30 bg-amber-50/40 dark:bg-amber-950/15 p-3.5 space-y-1.5">
+                    <div className="font-semibold text-amber-800 dark:text-amber-300 flex items-center gap-2">
+                      <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />
+                      <span>Important Boundaries: <code>cachePersist</code>, <code>AbortSignal</code> &amp; <code>&quot;use client&quot;</code></span>
+                    </div>
+                    <ul className="list-disc pl-4 space-y-1 text-muted-foreground leading-relaxed">
+                      <li><strong>Never combine <code>cachePersist</code> with JSX/RSC returns:</strong> In-memory <code>cache</code> works great for both JSON data and Server Functions returning JSX/RSC, but <code>cachePersist</code> writes to <code>localStorage</code> via JSON serialization and must only be used with plain JSON-serializable data.</li>
+                      <li><strong>Omit <code>&#123; signal &#125;</code> on Server Functions:</strong> <code>AbortSignal</code> cannot be serialized across React Flight RPC. Write <code>&#123;() =&gt; myServerFn(id)&#125;</code> instead (reserve <code>&#123;(&#123; signal &#125;) =&gt; fetch(url, &#123; signal &#125;)&#125;</code> for browser HTTP fetches). Stale UI race protection still works automatically when <code>resourceId</code> changes.</li>
+                      <li><strong>Client Boundary:</strong> Any <code>&lt;Suspense&gt;</code> using client features (<code>resourceId</code>, <code>cache</code>, <code>retry</code>, <code>onError</code>, <code>timeouts</code>, or function <code>children</code>) must be rendered from a <code>&quot;use client&quot;</code> component.</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </section>
+
             {/* Comparison Section */}
             <section id="comparison" className="mt-12 scroll-mt-20">
               <h2>Comparison &amp; Key Advantages</h2>
@@ -746,7 +1103,7 @@ export function useNativeTasksKey(): number {
                   <tbody className="divide-y text-xs">
                     <tr>
                       <td className="p-3 font-medium">Reactivity Scope</td>
-                      <td className="p-3 text-emerald-600 dark:text-emerald-400 font-semibold">Surgical (store-subscribed boundaries)</td>
+                      <td className="p-3 text-emerald-600 dark:text-emerald-400 font-semibold">Surgical (store-subscribed or <code>resourceId</code> boundaries)</td>
                       <td className="p-3 text-blue-600 dark:text-blue-400 font-semibold">Surgical (targeted cached RSC slot)</td>
                       <td className="p-3 text-emerald-600 dark:text-emerald-400">Surgical (query key invalidation)</td>
                     </tr>
@@ -758,7 +1115,7 @@ export function useNativeTasksKey(): number {
                     </tr>
                     <tr>
                       <td className="p-3 font-medium">Bundle Overhead</td>
-                      <td className="p-3 text-emerald-600 dark:text-emerald-400 font-semibold">~1 KB (Zustand) or 0 KB (Native)</td>
+                      <td className="p-3 text-emerald-600 dark:text-emerald-400 font-semibold">0 KB (Native), ~1 KB (Zustand), or <code>react-enhanced-suspense</code></td>
                       <td className="p-3 text-blue-600 dark:text-blue-400 font-semibold">0 KB extra client store</td>
                       <td className="p-3 text-amber-600 dark:text-amber-400 font-medium">~12&ndash;15 KB (client query library)</td>
                     </tr>
@@ -810,7 +1167,7 @@ export function useNativeTasksKey(): number {
                     </div>
                   </CardHeader>
                   <CardContent className="text-sm">
-                    Pairs seamlessly with your existing global store (Zustand, Jotai, or Redux) or native <code>useSyncExternalStore</code> alongside React 19&apos;s Flight RPC and <code>&lt;Suspense&gt;</code>.
+                    Pairs seamlessly with your existing global store (Zustand, Jotai, or Redux), native <code>useSyncExternalStore</code>, or zero-store <code>react-enhanced-suspense</code> v6 alongside React 19&apos;s Flight RPC and <code>&lt;Suspense&gt;</code>.
                   </CardContent>
                 </Card>
               </div>
