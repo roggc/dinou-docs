@@ -906,6 +906,56 @@ export default function BlogPage() {
   );
 }`,
                     },
+                    {
+                      id: "client-enhanced",
+                      label: "blog/page.tsx (react-enhanced-suspense)",
+                      language: "tsx",
+                      code: `// src/blog/page.tsx
+// Optional alternative: npm i react-enhanced-suspense
+// Replaces useState(promise) + PostStream + use() + manual <Suspense key={postId}>
+"use client";
+
+import { useState } from "react";
+import Suspense from "react-enhanced-suspense";
+import { getPostCard } from "@/actions/get-post-card";
+
+export default function BlogPage() {
+  const [postId, setPostId] = useState("post-1");
+
+  return (
+    <section className="space-y-4">
+      <h1 className="text-2xl font-bold">Featured Story</h1>
+
+      <div className="flex gap-2">
+        <button onClick={() => setPostId("post-1")} className="btn">Post 1</button>
+        <button onClick={() => setPostId("post-2")} className="btn">Post 2</button>
+      </div>
+
+      {/* Structured resourceId guards against stale race conditions when switching posts.
+          RAM cache (without cachePersist) gives instant zero-flicker hits on revisit,
+          and no onSuccess prop is needed when the Server Function returns JSX directly! */}
+      <Suspense
+        resourceId={["post", postId]}
+        cache
+        fallback={<p>Streaming post from server...</p>}
+        timeouts={[3000]}
+        timeoutFallbacks={[<p>Still streaming post...</p>]}
+        onError={(err, retry) => (
+          <div className="space-y-2 text-sm text-destructive">
+            <p>Could not load post: {err.message}</p>
+            <button type="button" onClick={retry} className="btn">
+              Retry
+            </button>
+          </div>
+        )}
+      >
+        {/* Omit { signal }: AbortSignal is not serializable over Flight RPC */}
+        {() => getPostCard(postId)}
+      </Suspense>
+    </section>
+  );
+}`,
+                    },
                   ]}
                 />
               </div>
@@ -924,10 +974,13 @@ export default function BlogPage() {
                 <div className="border rounded-lg p-3 bg-muted/20 border-border space-y-1 min-w-0">
                   <div className="font-semibold text-foreground flex items-center gap-1.5">
                     <Sparkles className="h-4 w-4 text-amber-500" />
-                    <span>In Client Components (with <code>use()</code>)</span>
+                    <span>In Client Components (<code>use()</code> or <code>react-enhanced-suspense</code>)</span>
                   </div>
                   <p>
-                    Dispatches Flight RPC returning a Promise. React 19&apos;s native <code>use(promise)</code> unrolls it synchronously inside <code>&lt;Suspense&gt;</code> without external state libraries.
+                    Dispatches Flight RPC returning a Promise. Unroll it natively with React 19&apos;s <code>use(promise)</code> inside <code>&lt;Suspense&gt;</code>, or opt into <code>react-enhanced-suspense</code> v6 for declarative <code>resourceId</code> refetching, RAM caching, progressive <code>timeouts</code>, and one-click <code>onError</code> retries (see{" "}
+                    <Link href="/docs/pattern#react-enhanced-suspense" className="text-primary hover:underline font-medium">
+                      The Dinou Pattern
+                    </Link>).
                   </p>
                 </div>
               </div>

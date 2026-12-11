@@ -582,9 +582,35 @@ export function UserProfile({ userPromise }: { userPromise: Promise<{ name: stri
   return <h2>Hello, {user.name}</h2>;
 }`,
                       },
+                      {
+                        id: "client-enhanced",
+                        label: "user-profile.tsx (react-enhanced-suspense)",
+                        language: "tsx",
+                        code: `// Optional alternative: npm i react-enhanced-suspense
+// Unwraps the streamed Promise inline via onSuccess with built-in timeouts & onError
+"use client";
+import Suspense from "react-enhanced-suspense";
+
+export function UserProfile({ userPromise }: { userPromise: Promise<{ name: string }> }) {
+  return (
+    <Suspense
+      fallback={<div>Loading profile skeleton...</div>}
+      timeouts={[3000]}
+      timeoutFallbacks={[<div>Still loading profile...</div>]}
+      onError={(err) => <p>Could not load profile: {err.message}</p>}
+      onSuccess={(user) => <h2>Hello, {user.name}</h2>}
+    >
+      {userPromise}
+    </Suspense>
+  );
+}`,
+                      },
                     ]}
                   />
                 </div>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  <strong>Optional <code>react-enhanced-suspense</code> v6:</strong> When only <code>fallback</code> and <code>onSuccess</code> are passed (no client-only props like <code>onError</code> or <code>timeouts</code>), <code>react-enhanced-suspense</code> even stays as a pure Server Component with 0 KB client JS.
+                </p>
                 <p className="text-xs text-muted-foreground leading-relaxed">
                   <strong>Behavior with Partial Prerendering (<code>ppr = true</code>):</strong> Wrapping a Client Component that receives an un-awaited <code>Promise</code> prop (or array of <code>Promise</code>s) inside <code>&lt;Suspense&gt;</code> automatically registers that boundary as a <strong>Dynamic PPR Hole</strong>—the outer shell and <code>&lt;Suspense&gt;</code> fallback are pre-rendered at build time for 0ms TTFB, while the promise streams live at request time.
                 </p>
