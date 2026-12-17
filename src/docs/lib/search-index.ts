@@ -3296,6 +3296,14 @@ export const docSearchIndex: DocSearchItem[] = [
     "kind": "section"
   },
   {
+    "id": "toc:/docs/plugins#url-rewrites",
+    "title": "6.8 Deep Dive: Internal URL Rewrites (context.rewrite & getEffectiveHost)",
+    "href": "/docs/plugins#url-rewrites",
+    "section": "Styling, Assets & Config",
+    "pageTitle": "Plugins",
+    "kind": "section"
+  },
+  {
     "id": "toc:/docs/plugins#execution-timeline",
     "title": "7. Deep Dive: Execution Points (configureServer vs. onRequest)",
     "href": "/docs/plugins#execution-timeline",
@@ -4222,7 +4230,7 @@ export const docSearchIndex: DocSearchItem[] = [
   },
   {
     "id": "toc:/docs/api-reference#dinouplugin-lifecycle",
-    "title": "Lifecycle & Early Exit",
+    "title": "Lifecycle, Early Exit & Rewrites",
     "href": "/docs/api-reference#dinouplugin-lifecycle",
     "section": "Reference",
     "pageTitle": "API Reference",
@@ -4235,6 +4243,14 @@ export const docSearchIndex: DocSearchItem[] = [
     "section": "Reference",
     "pageTitle": "API Reference",
     "kind": "section"
+  },
+  {
+    "id": "toc:/docs/api-reference#geteffectivehost",
+    "title": "getEffectiveHost()",
+    "href": "/docs/api-reference#geteffectivehost",
+    "section": "Reference",
+    "pageTitle": "API Reference",
+    "kind": "api"
   },
   {
     "id": "toc:/docs/api-reference#server-cache-revalidation",
@@ -4590,7 +4606,7 @@ export const docSearchIndex: DocSearchItem[] = [
   },
   {
     "id": "toc:/docs/cheatsheet#matrix-redirects",
-    "title": "Redirection Strategy Matrix",
+    "title": "Redirection & Rewriting Matrix",
     "href": "/docs/cheatsheet#matrix-redirects",
     "section": "Reference",
     "pageTitle": "Cheatsheet",

@@ -1,3 +1,4 @@
+import { Link } from "dinou";
 import { TableOfContents } from "@/docs/components/table-of-contents";
 import { DocsPager } from "@/docs/components/docs-pager";
 import { Badge } from "@/docs/components/ui/badge";
@@ -116,6 +117,16 @@ export default function Page() {
                     Every language has its own distinct, crawlable URL (e.g. <code>/en/about</code> and <code>/es/about</code>), perfectly suited for standard <code>hreflang</code> meta tags and sitemaps.
                   </CardContent>
                 </Card>
+              </div>
+
+              <div className="not-prose my-4">
+                <Alert>
+                  <Sparkles className="h-4 w-4 text-purple-500" />
+                  <AlertTitle>Need Prefix-Less Locale URLs (e.g. /about &rarr; /es/about)?</AlertTitle>
+                  <AlertDescription className="text-xs text-muted-foreground leading-relaxed mt-1">
+                    Explicit <code>/[lang]/...</code> URLs remain the recommended SEO pattern above. However, if your application prefers hiding the default (or active) locale prefix from the browser address bar based on a cookie or <code>Accept-Language</code> header, Dinou supports transparent internal URL rewrites directly in <code>plugin.onRequest</code> via <Link href="/docs/plugins#url-rewrites" className="text-blue-500 hover:underline font-medium"><code>context.rewrite(&quot;/es/about&quot;)</code></Link>.
+                  </AlertDescription>
+                </Alert>
               </div>
 
               <h3 id="overview-how-it-works" className="scroll-mt-20">1.1 How it Works</h3>

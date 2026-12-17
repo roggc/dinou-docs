@@ -82,7 +82,7 @@ export function DefineConfigSection() {
                 <td className="p-3 font-mono text-[11px] text-foreground align-top">boolean</td>
                 <td className="p-3 font-mono text-[11px] text-muted-foreground align-top">true</td>
                 <td className="p-3 align-top leading-relaxed">
-                  Enables precomputed RFC 9110 weak <code>ETag</code> headers (<code>W/&quot;...&quot;</code>), default <code>Cache-Control: no-cache</code>, and 0-byte <code>304 Not Modified</code> responses on matching <code>If-None-Match</code> requests for eligible cached SSG/ISR/ISG HTML documents with <code>O(1)</code> runtime cost (zero per-request hashing). Automatically excluded for Dynamic SSR, PPR, dev mode, non-<code>200</code> statuses, <code>Set-Cookie</code> responses, per-request CSP <code>nonce</code> pages, and explicit <code>no-store</code>. Applies to HTML documents only (static assets always retain <code>ETag</code> / <code>304</code>).
+                  Enables precomputed RFC 9110 weak <code>ETag</code> headers (<code>W/&quot;...&quot;</code>), default <code>Cache-Control: no-cache</code>, and 0-byte <code>304 Not Modified</code> responses on matching <code>If-None-Match</code> requests for eligible cached SSG/ISR/ISG HTML documents with <code>O(1)</code> runtime cost (zero per-request hashing). Automatically excluded for Dynamic SSR, PPR, <code>context.rewrite()</code> routes, dev mode, non-<code>200</code> statuses, <code>Set-Cookie</code> responses, per-request CSP <code>nonce</code> pages, and explicit <code>no-store</code>. Applies to HTML documents only (static assets always retain <code>ETag</code> / <code>304</code>).
                 </td>
               </tr>
               <tr>
@@ -114,7 +114,7 @@ export function DefineConfigSection() {
                 <td className="p-3 font-mono text-[11px] text-foreground align-top">DinouSecurityConfig</td>
                 <td className="p-3 font-mono text-[11px] text-muted-foreground align-top">&#123; trustProxy: false &#125;</td>
                 <td className="p-3 align-top leading-relaxed">
-                  HTTP security and Server Function hardening controls: <code>trustProxy</code> (opt-in to trust <code>X-Forwarded-Host</code> behind reverse proxies; also <code>DINOU_TRUST_PROXY=true</code>), <code>allowedOrigins</code> (extra origins/hosts permitted to call Server Functions), and <code>maxServerFunctionBodyBytes</code> (streaming body limit returning <code>413 Payload Too Large</code>; defaults to <code>1 MB</code> JSON / <code>10 MB</code> multipart; also <code>DINOU_MAX_SERVER_FUNCTION_BODY_BYTES</code>).
+                  HTTP security and Server Function hardening controls: <code>trustProxy</code> (opt-in to trust <code>X-Forwarded-Host</code> behind reverse proxies for CSRF, <code>getEffectiveHost()</code>, and rewrite <code>Vary</code> headers; also <code>DINOU_TRUST_PROXY=true</code>), <code>allowedOrigins</code> (extra origins/hosts permitted to call Server Functions), <code>maxServerFunctionBodyBytes</code> (streaming body limit returning <code>413 Payload Too Large</code>; defaults to <code>1 MB</code> JSON / <code>10 MB</code> multipart; also <code>DINOU_MAX_SERVER_FUNCTION_BODY_BYTES</code>), and <code>exposeRewrittenPathHeader</code> (default <code>true</code>; set <code>false</code> to omit <code>X-Dinou-Rewritten-Path</code> / <code>window.__DINOU_REWRITTEN_TARGET_PATH__</code> on rewritten responses).
                 </td>
               </tr>
               <tr>

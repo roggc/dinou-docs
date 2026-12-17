@@ -642,10 +642,10 @@ export function WorkspaceControls() {
 
                   <div className="p-3.5 rounded-md bg-background border border-border space-y-1.5 min-w-0">
                     <div className="font-semibold text-foreground">
-                      2. Dynamic Route Slots (<code>/products/[slug]</code>)
+                      2. Dynamic &amp; Multi-Tenant Route Slots (<code>/products/[slug]</code>, <code>/storefront/[shop]</code>)
                     </div>
                     <p className="text-muted-foreground leading-relaxed">
-                      In dynamic routes like <code>/products/[slug]</code>, every product URL renders the same <code>page.tsx</code>. Include the route parameter in the slot&apos;s ID and tags—such as <code>id=&#123;`reviews-$&#123;params.slug&#125;`&#125;</code> and <code>tags=&#123;[`reviews-$&#123;params.slug&#125;`, &quot;all-reviews&quot;]&#125;</code>—so each product caches its own slot separately while still allowing you to purge a single product or all products at once.
+                      In dynamic or multi-tenant routes (including routes reached via <Link href="/docs/plugins#url-rewrites" className="underline"><code>context.rewrite()</code></Link>), every URL renders the same <code>page.tsx</code> and <code>&lt;DinouCacheSlot&gt;</code> storage is global by <code>id</code> (<code>slots/&lt;id&gt;/slot.json</code>). Always include the route or tenant parameter in the slot&apos;s ID and tags—such as <code>id=&#123;`products-$&#123;params.shop&#125;`&#125;</code> and <code>tags=&#123;[`products-$&#123;params.shop&#125;`, &quot;all-products&quot;]&#125;</code>—so tenants never overwrite each other&apos;s cache. Keep private, per-user/cookie data inside dynamic <code>&lt;Suspense&gt;</code> PPR holes rather than cached slots.
                     </p>
                   </div>
 
@@ -1907,7 +1907,7 @@ export default function FeedPage() {
                     <span>Multi-Tenant Privacy &amp; Plugin Context Inside <code>revalidate=&#123;0&#125;</code> Slots</span>
                   </div>
                   <p className="leading-relaxed">
-                    Slots configured with <code>revalidate=&#123;0&#125;</code> intentionally bypass server-side stampede coalescing so concurrent requests from User A and User B never share an in-flight render. They also inherit all custom properties attached to <code>context</code> by your <Link href="/docs/plugins#on-request-lifecycle" className="underline"><code>plugin.onRequest</code></Link> hooks (such as <code>getContext().user</code> or <code>getContext().tenant</code>), even during standalone <code>refreshSlot()</code> requests.
+                    Slots configured with <code>revalidate=&#123;0&#125;</code> intentionally bypass server-side stampede coalescing so concurrent requests from User A and User B never share an in-flight render. They also inherit all custom properties attached to <code>context</code> by your <Link href="/docs/plugins#on-request-lifecycle" className="underline"><code>plugin.onRequest</code></Link> hooks (such as <code>getContext().user</code> or <code>getContext().tenant</code>), even during standalone <code>refreshSlot()</code> requests. On routes rewritten with <Link href="/docs/plugins#url-rewrites" className="underline"><code>context.rewrite()</code></Link>, <code>.dinou/dist2</code> page/layout artifacts are automatically isolated by the internal rewritten path and <code>refreshSlot()</code> resolves the rewritten route transparently.
                   </p>
                 </div>
               </section>

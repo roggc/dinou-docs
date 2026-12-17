@@ -50,6 +50,7 @@ const tocItems = [
   { id: "ssg-vs-runtime", title: "6.5 Build-Time SSG vs. Runtime Cached Pages", level: 3 },
   { id: "csp-nonce", title: "6.6 Deep Dive: Strict CSP & Per-Request Nonce", level: 3 },
   { id: "html-etag-deep-dive", title: "6.7 Deep Dive: HTTP Caching, HTML ETag & CDN Cache-Control", level: 3 },
+  { id: "url-rewrites", title: "6.8 Deep Dive: Internal URL Rewrites (context.rewrite & getEffectiveHost)", level: 3 },
   { id: "execution-timeline", title: "7. Deep Dive: Execution Points (configureServer vs. onRequest)", level: 2 },
   { id: "universal-setup-files", title: "8. Compile-Time Setup Files (setupFiles)", level: 2 },
   { id: "setup-hierarchy", title: "8.1 Resolution & Precedence Hierarchy", level: 3 },
@@ -90,7 +91,7 @@ export default function Page() {
               </h1>
             </div>
             <p className="text-xl text-muted-foreground leading-relaxed">
-              Customize your Dinou application with <code>dinou.config.ts</code>, configure project-wide defaults for Partial Prerendering (<code>ppr</code>), Incremental Static Generation (<code>allowISG</code>), precomputed HTML <code>ETag</code> / <code>304</code> caching (<code>htmlEtag</code>), HTTP security hardening (<code>security</code>), the React Compiler, and custom static assets, attach low-level Node.js servers and WebSockets with <code>configureServer</code>, inject compile-time polyfills with <code>setupFiles</code>, and intercept HTTP requests across every runtime using Web Standards plugins.
+              Customize your Dinou application with <code>dinou.config.ts</code>, configure project-wide defaults for Partial Prerendering (<code>ppr</code>), Incremental Static Generation (<code>allowISG</code>), precomputed HTML <code>ETag</code> / <code>304</code> caching (<code>htmlEtag</code>), HTTP security hardening (<code>security</code>), the React Compiler, and custom static assets, attach low-level Node.js servers and WebSockets with <code>configureServer</code>, inject compile-time polyfills with <code>setupFiles</code>, and intercept or internally rewrite HTTP requests across every runtime using Web Standards plugins (<code>onRequest</code> &amp; <code>context.rewrite()</code>).
             </p>
           </div>
 
@@ -429,7 +430,7 @@ export default defineConfig({
                         <td className="p-3 font-mono text-[11px] align-top">boolean</td>
                         <td className="p-3 font-mono text-[11px] align-top">false</td>
                         <td className="p-3 align-top leading-relaxed">
-                          Controls whether Dinou honors incoming <code>X-Forwarded-Host</code> headers during Server Function CSRF <code>Origin</code> validation. Keep <code>false</code> when exposed directly to the internet (so attackers cannot spoof <code>X-Forwarded-Host</code>); enable it when running behind a trusted reverse proxy (Nginx, Caddy, Traefik, AWS ALB, Railway, Cloudflare) that overwrites the header. Also configurable via <code>DINOU_TRUST_PROXY=true</code>.
+                          Controls whether Dinou honors incoming <code>X-Forwarded-Host</code> headers during Server Function CSRF <code>Origin</code> validation, <code>getEffectiveHost()</code> resolution, and automatic <code>Vary</code> headers on rewritten responses. Keep <code>false</code> when exposed directly to the internet (so attackers cannot spoof <code>X-Forwarded-Host</code>); enable it when running behind a trusted reverse proxy (Nginx, Caddy, Traefik, AWS ALB, Railway, Cloudflare) that overwrites the header. Also configurable via <code>DINOU_TRUST_PROXY=true</code>.
                         </td>
                       </tr>
                       <tr>
@@ -446,6 +447,14 @@ export default defineConfig({
                         <td className="p-3 font-mono text-[11px] align-top">1 MB JSON / 10 MB multipart</td>
                         <td className="p-3 align-top leading-relaxed">
                           Streaming byte cap enforced on incoming Server Function request bodies (arguments and <code>FormData</code> uploads) before buffering completes. Oversized requests abort early and return <code>413 Payload Too Large</code>, protecting container memory against DoS payloads. Does not limit outgoing responses. Also configurable via <code>DINOU_MAX_SERVER_FUNCTION_BODY_BYTES</code>.
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="p-3 font-mono font-semibold text-foreground align-top">exposeRewrittenPathHeader</td>
+                        <td className="p-3 font-mono text-[11px] align-top">boolean</td>
+                        <td className="p-3 font-mono text-[11px] align-top">true</td>
+                        <td className="p-3 align-top leading-relaxed">
+                          Controls whether responses rewritten via <code>context.rewrite()</code> emit <code>X-Dinou-Rewritten-Path</code> and <code>window.__DINOU_REWRITTEN_TARGET_PATH__</code> (used for targeted client-router cache eviction). Set to <code>false</code> if internal rewritten folder names (such as A/B experiment buckets) should never be exposed to browsers; Dinou still evicts rewritten entries conservatively on revalidation.
                         </td>
                       </tr>
                     </tbody>
@@ -660,7 +669,7 @@ export default defineConfig({
                       <tr>
                         <td className="p-3 font-semibold text-foreground">Best Used For</td>
                         <td className="p-3">WebSockets, Connect middlewares (<code>cors</code>, <code>helmet</code>), <code>/healthz</code></td>
-                        <td className="p-3">Auth guards, webhooks, i18n redirects, security headers, <code>context.user</code></td>
+                        <td className="p-3">Auth guards, internal URL rewrites (multi-tenant, A/B, i18n), webhooks, redirects, security headers, <code>context.user</code></td>
                       </tr>
                     </tbody>
                   </table>
@@ -672,14 +681,14 @@ export default defineConfig({
             <section id="on-request-lifecycle" className="mt-12 scroll-mt-20">
               <h2>6. Web Standards Hook: <code>onRequest</code></h2>
               <p>
-                The <code>onRequest</code> hook receives the standard WHATWG <code>Request</code> object and Dinou&apos;s mutable <code>RequestContextStore</code>, running inside <code>AsyncLocalStorage</code> so <code>getContext()</code> is also available inside any helper function called by your plugin.
+                The <code>onRequest</code> hook receives the standard WHATWG <code>Request</code> object and Dinou&apos;s mutable <code>OnRequestContext</code> (an extension of <code>RequestContextStore</code> where <code>context.rewrite()</code> is guaranteed to be defined), running inside <code>AsyncLocalStorage</code> so <code>getContext()</code> is also available inside any helper function called by your plugin.
               </p>
 
               {/* The context Object */}
               <div id="context-reference" className="mt-8 space-y-4 scroll-mt-20">
-                <h3 className="text-lg font-bold">6.1 The context Object (RequestContextStore)</h3>
+                <h3 className="text-lg font-bold">6.1 The context Object (OnRequestContext &amp; RequestContextStore)</h3>
                 <p>
-                  The <code>context</code> parameter exposes normalized request metadata, outgoing response helpers, unified environment variables/bindings, and custom request-scoped state (the exact same store returned by <Link href="/docs/request-context" className="text-blue-500 hover:underline font-medium"><code>getContext()</code></Link> in Server Components, loaders, and Server Functions):
+                  The <code>context</code> parameter exposes normalized request metadata, outgoing response helpers, internal URL rewriting (<code>context.rewrite</code>), unified environment variables/bindings, and custom request-scoped state (the same store returned by <Link href="/docs/request-context" className="text-blue-500 hover:underline font-medium"><code>getContext()</code></Link> in Server Components, loaders, and Server Functions):
                 </p>
 
                 <CodeBlock
@@ -689,9 +698,12 @@ export default defineConfig({
 {`export interface RequestContextStore {
   /** Parsed incoming request metadata */
   req: {
-    path: string;                    // Logical route pathname (e.g. "/dashboard", even on /____rsc_* SPA fetches!)
+    path: string;                    // Effective logical route pathname (updated immediately after context.rewrite())
+    publicPath: string;              // Original browser-facing pathname before any rewrite (matches window.location.pathname)
     rawPath?: string;                // Raw HTTP wire pathname (e.g. "/____rsc_page____/dashboard")
+    rewritten: boolean;              // True if one or more onRequest plugins rewrote this request
     isRscRequest?: boolean;          // True when serving an internal client-router RSC payload
+    isInternalEndpoint?: boolean;    // True on internal wire endpoints (/____rsc_*, /____server_function____)
     method: string;                  // HTTP method ("GET", "POST", etc.)
     cookies: Record<string, string>; // Parsed cookie key-value pairs
     headers: IncomingHttpHeaders;    // Lowercased incoming HTTP headers
@@ -719,6 +731,9 @@ export default defineConfig({
   /** Per-request CSP nonce (explicitly set or auto-extracted from Content-Security-Policy / x-nonce) */
   cspNonce?: string;
 
+  /** Internally rewrite to another Dinou route (only valid inside plugin.onRequest; guaranteed on OnRequestContext) */
+  rewrite?(target: string, options?: RewriteOptions): DinouRewriteResult;
+
   /** Custom state attached by plugins (context.user, context.tenant, etc.) */
   [key: string]: any;
 }`}
@@ -738,14 +753,28 @@ export default defineConfig({
                         <td className="p-3 font-mono font-semibold text-foreground">context.req.path</td>
                         <td className="p-3 font-mono text-[11px]">string</td>
                         <td className="p-3">
-                          Normalized logical route pathname (e.g. <code>&quot;/dashboard&quot;</code>). Automatically strips internal <code>/____rsc_page____</code> and <code>/____rsc_layout____</code> prefixes during <code>&lt;Link&gt;</code> SPA navigations—<strong>always use <code>context.req.path</code> for route guards</strong>.
+                          Effective normalized logical route pathname (e.g. <code>&quot;/dashboard&quot;</code>, or the rewritten target after <code>context.rewrite()</code>). Automatically strips internal <code>/____rsc_page____</code> and <code>/____rsc_layout____</code> prefixes during <code>&lt;Link&gt;</code> SPA navigations—<strong>always use <code>context.req.path</code> for route guards and rewrites</strong>.
                         </td>
                       </tr>
                       <tr>
-                        <td className="p-3 font-mono font-semibold text-foreground">context.req.rawPath</td>
-                        <td className="p-3 font-mono text-[11px]">string</td>
+                        <td className="p-3 font-mono font-semibold text-foreground">context.req.publicPath / req.rewritten</td>
+                        <td className="p-3 font-mono text-[11px]">string / boolean</td>
                         <td className="p-3">
-                          Unmodified HTTP wire pathname before RSC normalization, paired with <code>context.req.isRscRequest</code>.
+                          <code>publicPath</code> preserves the original browser-facing logical pathname before any rewrite (equal to <code>req.path</code> when not rewritten), while <code>rewritten</code> is <code>true</code> once <code>context.rewrite()</code> has been applied.
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="p-3 font-mono font-semibold text-foreground">context.req.rawPath / isRscRequest / isInternalEndpoint</td>
+                        <td className="p-3 font-mono text-[11px]">string / boolean</td>
+                        <td className="p-3">
+                          Unmodified HTTP wire pathname before RSC normalization, paired with flags identifying internal RSC fetches (<code>/____rsc_*</code>) and framework wire endpoints (<code>/____server_function____</code>, <code>/____rsc_slot____/*</code>).
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="p-3 font-mono font-semibold text-foreground">context.rewrite(target, options?)</td>
+                        <td className="p-3 font-mono text-[11px]">DinouRewriteResult</td>
+                        <td className="p-3">
+                          Internally rewrites the request to another Dinou route without changing the browser URL (guaranteed non-optional on <code>OnRequestContext</code> inside <code>onRequest</code>; throws if called outside <code>onRequest</code>). Call without <code>return</code> to chain downstream plugins, or <code>return context.rewrite(...)</code> to stop subsequent plugins immediately. See <a href="#url-rewrites" className="text-blue-500 hover:underline">6.8 Internal URL Rewrites</a>.
                         </td>
                       </tr>
                       <tr>
@@ -1257,7 +1286,7 @@ export async function ThemeNonceStyle({ css }: { css: string }) {
                             <td className="p-3 font-semibold text-emerald-600 dark:text-emerald-400">Yes (precomputed weak ETag)</td>
                           </tr>
                           <tr>
-                            <td className="p-3 font-semibold text-foreground">Dynamic SSR, PPR, dev mode, non-<code>200</code>, <code>Set-Cookie</code>, CSP <code>nonce</code>, explicit <code>no-store</code>, or <code>htmlEtag: false</code></td>
+                            <td className="p-3 font-semibold text-foreground">Dynamic SSR, PPR, rewritten routes, dev mode, non-<code>200</code>, <code>Set-Cookie</code>, CSP <code>nonce</code>, explicit <code>no-store</code>, or <code>htmlEtag: false</code></td>
                             <td className="p-3 font-mono">no-store, no-cache, must-revalidate <span className="font-sans text-muted-foreground">(or custom plugin header)</span></td>
                             <td className="p-3">No (automatically excluded)</td>
                           </tr>
@@ -1270,7 +1299,7 @@ export async function ThemeNonceStyle({ css }: { css: string }) {
                         Automatic Safety Exclusions &amp; RFC 9110 <code>HEAD</code> Parity
                       </div>
                       <p>
-                        HTML <code>ETag</code> and <code>304</code> are <strong>automatically skipped</strong> in dev mode, during SSG builds, on Dynamic SSR or PPR routes, on methods other than <code>GET</code> / <code>HEAD</code>, on non-<code>200</code> statuses (<code>404</code>, <code>410</code>, <code>302</code>, <code>500</code>, <code>error.tsx</code>), whenever a per-request CSP <code>nonce</code> is active (across <code>context.cspNonce</code>, <code>Content-Security-Policy</code>, <code>-Report-Only</code>, or <code>x-nonce</code>—so a <code>304</code> can never serve a stale nonce), whenever response cookies are set (<code>res.cookie</code> / <code>clearCookie</code> / <code>Set-Cookie</code>), when a plugin sets <code>no-store</code>, or when <code>htmlEtag: false</code> is configured. <code>HEAD</code> requests on eligible cached routes return exact <code>ETag</code>, <code>Cache-Control</code>, and <code>Content-Length</code> (or <code>304 Not Modified</code> on matching <code>If-None-Match</code>) with 0 body bytes.
+                        HTML <code>ETag</code> and <code>304</code> are <strong>automatically skipped</strong> in dev mode, during SSG builds, on Dynamic SSR, PPR, or <code>context.rewrite()</code> routes (so a cached <code>304</code> can never serve a stale cross-variant/tenant response), on methods other than <code>GET</code> / <code>HEAD</code>, on non-<code>200</code> statuses (<code>404</code>, <code>410</code>, <code>302</code>, <code>500</code>, <code>error.tsx</code>), whenever a per-request CSP <code>nonce</code> is active (across <code>context.cspNonce</code>, <code>Content-Security-Policy</code>, <code>-Report-Only</code>, or <code>x-nonce</code>—so a <code>304</code> can never serve a stale nonce), whenever response cookies are set (<code>res.cookie</code> / <code>clearCookie</code> / <code>Set-Cookie</code>), when a plugin sets <code>no-store</code>, or when <code>htmlEtag: false</code> is configured. <code>HEAD</code> requests on eligible cached routes return exact <code>ETag</code>, <code>Cache-Control</code>, and <code>Content-Length</code> (or <code>304 Not Modified</code> on matching <code>If-None-Match</code>) with 0 body bytes.
                       </p>
                     </div>
                   </div>
@@ -1362,6 +1391,297 @@ export default defineConfig({
                         },
                       ]}
                     />
+                  </div>
+                </div>
+              </div>
+
+              {/* Deep Dive: Internal URL Rewrites (context.rewrite & getEffectiveHost) */}
+              <div id="url-rewrites" className="mt-10 scroll-mt-20">
+                <div className="rounded-xl border border-purple-500/25 bg-purple-50/25 dark:bg-purple-950/20 p-6 not-prose space-y-6">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400 shrink-0">
+                      <ArrowRightLeft className="h-6 w-6" />
+                    </div>
+                    <div>
+                      <h3 className="text-lg font-bold text-foreground m-0">
+                        6.8 Deep Dive: Internal URL Rewrites (<code>context.rewrite</code> &amp; <code>getEffectiveHost</code>)
+                      </h3>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        Transparent internal routing for multi-tenant SaaS domains, cookie/header A/B experiments, prefix-less i18n, and vanity URLs across SSR, 3D Caching, PPR, and segmented SPA navigation.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* 1. What context.rewrite() does vs redirect */}
+                  <div className="space-y-2.5 text-xs text-muted-foreground leading-relaxed">
+                    <p>
+                      <strong className="text-foreground">Rewrites vs. Redirects:</strong> Use <code>Response.redirect()</code> or <code>context.res.redirect()</code> when the browser&apos;s address bar <em>should</em> change (e.g. sending unauthenticated users to <code>/login</code>). Use <strong><code>context.rewrite(target, options?)</code></strong> inside <code>plugin.onRequest</code> when you want to render <strong>another internal route</strong> in <code>src/</code> while <strong>keeping the user&apos;s visible URL completely unchanged</strong>:
+                    </p>
+                    <ul className="list-disc pl-5 space-y-1">
+                      <li><strong className="text-foreground">Multi-tenant SaaS &amp; white-label custom domains:</strong> <code>acme.myapp.com/</code> or <code>www.acme.es/products</code> &rarr; <code>/storefront/acme/products</code>.</li>
+                      <li><strong className="text-foreground">Cookie / header / geo A/B experiments:</strong> <code>/shop</code> &rarr; <code>/internal/shop/beta</code> while keeping <code>/shop</code> in the address bar and swapping layouts atomically on <code>router.refresh()</code>.</li>
+                      <li><strong className="text-foreground">Prefix-less i18n locale routing:</strong> <code>/about</code> &rarr; <code>/es/about</code> based on cookie or <code>Accept-Language</code>.</li>
+                      <li><strong className="text-foreground">Vanity URLs &amp; custom status pages:</strong> <code>/old-promo</code> &rarr; <code>/archive/legacy-offer</code> with <code>&#123; status: 410 &#125;</code>.</li>
+                    </ul>
+                    <p>
+                      You write <strong>one rule on logical paths</strong> (<code>context.req.path</code>). Dinou automatically reconciles initial HTML SSR, cached SSG/ISR, streaming PPR shells (including automatic CSP <code>nonce</code> stamping), client SPA soft navigation (<code>/____rsc_page____/*</code> &amp; <code>/____rsc_layout____/*</code>), granular <code>&lt;DinouCacheSlot&gt;</code> refreshes, <code>usePathname()</code>, and relative Server Function <code>redirect(&quot;./&quot;)</code> vs. <code>revalidatePath(&quot;./&quot;)</code> across all 5 runtimes and all 3 bundlers. Static assets (<code>public/</code>, <code>.dinou/dist3/</code>) are served before <code>onRequest</code> so your rules never intercept JS/CSS/font bundles, and in <code>dinou export-static</code> rewrites are cleanly skipped as a no-op.
+                    </p>
+                  </div>
+
+                  {/* 2. Production Recipes */}
+                  <div className="space-y-2.5">
+                    <h4 className="text-sm font-semibold text-foreground m-0">
+                      1. Production Recipes (Multi-Tenant, A/B Testing, Chaining &amp; Query/Status Policies)
+                    </h4>
+                    <TabbedCodeBlock
+                      containerClassName="w-full overflow-hidden rounded-lg"
+                      tabs={[
+                        {
+                          id: "multi-tenant",
+                          label: "Multi-Tenant Domains (getEffectiveHost)",
+                          language: "typescript",
+                          code: `// dinou.config.ts
+import { defineConfig, getEffectiveHost } from "dinou/config";
+// getEffectiveHost is also exported from "dinou/server"
+
+const CUSTOM_DOMAINS: Record<string, string> = {
+  "www.tallernorte.es": "taller-norte",
+};
+
+export default defineConfig({
+  // Enable ONLY behind a trusted reverse proxy (Nginx, Cloudflare, ALB)
+  // that overwrites and sanitizes X-Forwarded-Host:
+  security: {
+    trustProxy: false,
+  },
+  plugins: [
+    {
+      name: "multi-tenant-router",
+      onRequest(request, context) {
+        const host = getEffectiveHost(request, context);
+        const p = context.req.path;
+
+        // Resolve tenant slug from custom domain or wildcard subdomain (*.myapp.com / *.localhost)
+        let slug = CUSTOM_DOMAINS[host];
+        if (!slug && host.endsWith(".localhost")) {
+          slug = host.slice(0, -".localhost".length);
+        }
+        if (!slug) return;
+
+        // Propagate tenant metadata to downstream plugins, Server Components & Actions via getContext()
+        context.tenant = { slug, host };
+
+        // Rewrite public tenant paths -> src/storefront/[shop]/ (use a public folder name, NOT _folder!)
+        // Guard against double-rewriting internal paths or shared marketplace routes (/item/*, /api/*).
+        // Calling WITHOUT \`return\` lets downstream auth/RBAC & CSP plugins run on the rewritten path!
+        if (p === "/") {
+          context.rewrite(\`/storefront/\${slug}\`);
+        } else if (
+          !p.startsWith("/storefront/") &&
+          !p.startsWith("/item/") &&
+          !p.startsWith("/api/")
+        ) {
+          context.rewrite(\`/storefront/\${slug}\${p}\`);
+        }
+      },
+    },
+  ],
+});
+
+/* Recommended multi-tenant folder layout (isolate white-label <html> with reset_layout):
+src/
+├── layout.tsx                        # Main platform RootLayout
+├── item/[id]/page.tsx                # Shared non-rewritten route (uses RootLayout cleanly)
+└── storefront/[shop]/
+    ├── reset_layout                  # Empty marker file: isolates tenant <html>/<body> from RootLayout
+    ├── layout.tsx                    # Tenant-branded layout
+    ├── layout_functions.ts           # export const ppr = true; export const revalidate = 3600;
+    ├── not_found.tsx                 # Tenant-branded 404 page
+    ├── page.tsx                      # Rewritten from "/"
+    └── products/
+        ├── page.tsx                  # Rewritten from "/products"
+        └── page_functions.ts         # export const ppr = true; export const revalidate = 3600;
+*/`,
+                        },
+                        {
+                          id: "ab-experiment",
+                          label: "Cookie A/B Experiment + Layout Swap",
+                          language: "typescript",
+                          code: `// dinou.config.ts
+import { defineConfig } from "dinou/config";
+
+export default defineConfig({
+  plugins: [
+    {
+      name: "ab-experiment",
+      onRequest(request, context) {
+        if (context.req.path === "/shop") {
+          const cookie = request.headers.get("cookie") || "";
+          const bucket = cookie.includes("exp_shop=beta") ? "beta" : "alpha";
+
+          // Default clientCache: "dynamic" keeps <Link prefetch> volatile and lets
+          // router.refresh() swap layouts atomically when the cookie flips—while URL stays "/shop"
+          return context.rewrite(\`/internal/shop/\${bucket}\`);
+        }
+      },
+    },
+  ],
+});`,
+                        },
+                        {
+                          id: "chaining-vs-return",
+                          label: "Chaining Plugins vs. Short-Circuit",
+                          language: "typescript",
+                          code: `// dinou.config.ts
+import { defineConfig } from "dinou/config";
+
+export default defineConfig({
+  plugins: [
+    {
+      name: "tenant-ops-rewrite",
+      onRequest(_request, context) {
+        // 1. CHAINING (NO \`return\`):
+        //    Updates context.req.path = "/ops/acme", sets context.req.rewritten = true,
+        //    keeps context.req.publicPath = "/", and CONTINUES to Plugin 2 below!
+        if (context.req.path === "/admin") {
+          context.rewrite("/ops/acme");
+          return; // returns void -> downstream plugins still run!
+        }
+
+        // 2. SHORT-CIRCUIT (EXPLICIT \`return context.rewrite(...)\`):
+        //    Returns a branded DinouRewriteResult sentinel that STOPS all subsequent onRequest plugins.
+        if (context.req.path === "/promo") {
+          return context.rewrite("/campaigns/summer");
+        }
+      },
+    },
+    {
+      name: "ops-rbac-guard",
+      onRequest(request, context) {
+        // Sees context.req.path === "/ops/acme" (already rewritten by Plugin 1!)
+        if (context.req.path.startsWith("/ops/") && !context.req.cookies.session) {
+          return Response.redirect(new URL("/login", request.url), 302);
+        }
+      },
+    },
+  ],
+});`,
+                        },
+                        {
+                          id: "query-status",
+                          label: "Query Policies & Status Overrides",
+                          language: "typescript",
+                          code: `// Inside plugin.onRequest(request, context):
+
+// 1. "merge" (default): keep incoming query params; colliding target keys override
+//    e.g. /?sort=asc&page=2 -> /catalog/featured?sort=desc&page=2&source=promo
+context.rewrite("/catalog/featured?source=promo&sort=desc");
+
+// 2. "replace": discard incoming query params and use only the target's query string
+context.rewrite("/catalog/featured?source=promo", { query: "replace" });
+
+// 3. "preserve": ignore query params in target and keep only the incoming query string
+context.rewrite("/catalog/featured?ignored=1", { query: "preserve" });
+
+// 4. Custom document HTTP status code (e.g. 410 Gone) + preserve static client cache policy
+return context.rewrite("/archive/legacy-offer", {
+  status: 410,
+  clientCache: "preserve", // Honor target's static revalidate cache on SPA revisits
+  varyOnHost: false,       // Only disable when the rewrite does NOT depend on Host
+});`,
+                        },
+                      ]}
+                    />
+                    <p className="text-[11px] text-muted-foreground leading-relaxed">
+                      <strong>Local multi-tenant tip:</strong> <code>http://&lt;tenant&gt;.localhost:3000/</code> resolves directly to <code>127.0.0.1</code> in Chromium, Firefox, and WebKit (per RFC 6761) with zero <code>/etc/hosts</code> edits. Also remember that folders prefixed with <code>_</code> (like <code>src/_tenant/</code>) are private non-route directories in Dinou—always use a public route folder such as <code>src/storefront/[shop]/</code> or <code>src/internal/...</code>.
+                    </p>
+                  </div>
+
+                  {/* 3. API & Runtime Behavior Reference */}
+                  <div className="space-y-2.5">
+                    <h4 className="text-sm font-semibold text-foreground m-0">
+                      2. Options &amp; Runtime Behavior Quick Reference
+                    </h4>
+                    <div className="overflow-x-auto rounded-lg border border-border bg-card">
+                      <table className="w-full text-xs text-left">
+                        <thead className="bg-muted text-muted-foreground font-semibold">
+                          <tr>
+                            <th className="p-3 w-52">Surface / Option</th>
+                            <th className="p-3">Behavior on Rewritten Routes</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border text-muted-foreground">
+                          <tr>
+                            <td className="p-3 font-mono font-semibold text-foreground align-top">context.rewrite(target, opts?)</td>
+                            <td className="p-3 align-top leading-relaxed">Valid <strong>only inside <code>plugin.onRequest</code></strong> (throws if invoked from Server Components, <code>getProps()</code>, or Server Functions).</td>
+                          </tr>
+                          <tr>
+                            <td className="p-3 font-mono font-semibold text-foreground align-top">opts.query</td>
+                            <td className="p-3 align-top leading-relaxed"><code>&quot;merge&quot;</code> (default) | <code>&quot;replace&quot;</code> | <code>&quot;preserve&quot;</code>.</td>
+                          </tr>
+                          <tr>
+                            <td className="p-3 font-mono font-semibold text-foreground align-top">opts.status</td>
+                            <td className="p-3 align-top leading-relaxed">Optional HTTP status code override for document responses (e.g. <code>200</code>, <code>404</code>, <code>410</code>). Ignored on internal <code>/____rsc_*</code> wire fetches.</td>
+                          </tr>
+                          <tr>
+                            <td className="p-3 font-mono font-semibold text-foreground align-top">opts.varyOnHost</td>
+                            <td className="p-3 align-top leading-relaxed">Default <code>true</code>. Appends <code>Vary: Host</code> (plus <code>X-Forwarded-Host</code> when <code>security.trustProxy: true</code>) so CDNs never mix tenants. Set <code>false</code> only if the rewrite does not depend on hostname.</td>
+                          </tr>
+                          <tr>
+                            <td className="p-3 font-mono font-semibold text-foreground align-top">opts.clientCache</td>
+                            <td className="p-3 align-top leading-relaxed">Default <code>&quot;dynamic&quot;</code> (emits <code>X-Dinou-Cache-Mode: dynamic</code> so <code>&lt;Link prefetch&gt;</code> and SPA revisits always re-evaluate <code>onRequest</code>—essential for cookie/header A/B routing). Set <code>&quot;preserve&quot;</code> to honor the target route&apos;s static <code>revalidate</code> policy on the client.</td>
+                          </tr>
+                          <tr>
+                            <td className="p-3 font-mono font-semibold text-foreground align-top">getEffectiveHost(req, ctx?, opts?)</td>
+                            <td className="p-3 align-top leading-relaxed">Exported from <code>&quot;dinou/config&quot;</code> and <code>&quot;dinou/server&quot;</code>. Returns normalized lowercase hostname (pass <code>&#123; includePort: true &#125;</code> to keep <code>:port</code>). Ignores <code>X-Forwarded-Host</code> unless <code>security.trustProxy: true</code> or <code>DINOU_TRUST_PROXY=true</code>.</td>
+                          </tr>
+                          <tr>
+                            <td className="p-3 font-mono font-semibold text-foreground align-top">req.path vs. req.publicPath</td>
+                            <td className="p-3 align-top leading-relaxed"><code>req.path</code> is the <strong>internal rewritten path</strong> (<code>&quot;/storefront/acme/products&quot;</code>); <code>req.publicPath</code> is the <strong>browser-facing URL</strong> (<code>&quot;/products&quot;</code>). Route <code>params</code> are extracted from the rewritten target.</td>
+                          </tr>
+                          <tr>
+                            <td className="p-3 font-mono font-semibold text-foreground align-top">usePathname()</td>
+                            <td className="p-3 align-top leading-relaxed">Always resolves cleanly to the <strong>public browser pathname</strong> with zero React <code>#418</code> hydration mismatch (even on pre-rendered static/PPR shells).</td>
+                          </tr>
+                          <tr>
+                            <td className="p-3 font-mono font-semibold text-foreground align-top">revalidatePath(&quot;./&quot;) vs. redirect(&quot;./&quot;)</td>
+                            <td className="p-3 align-top leading-relaxed">Inside Server Functions, relative <code>revalidatePath(&quot;./&quot;)</code> / <code>revalidatePage(&quot;./&quot;)</code> / <code>revalidateLayout(&quot;./&quot;)</code> target the <strong>internal rewritten cache artifact</strong> AND evict the matching public URL from browser cache; relative <code>redirect(&quot;./gracias&quot;)</code> resolves against <strong><code>publicPath</code></strong> (<code>&quot;/gracias&quot;</code>, never leaking internal routes!).</td>
+                          </tr>
+                          <tr>
+                            <td className="p-3 font-mono font-semibold text-foreground align-top">no_layout targets</td>
+                            <td className="p-3 align-top leading-relaxed">Fully supported on both direct SSR and soft <code>&lt;Link&gt;</code> SPA navigation (cleanly unmounts any previous layout).</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  {/* 4. Critical 3D Caching & Multi-Tenant Rules */}
+                  <div className="space-y-2.5">
+                    <h4 className="text-sm font-semibold text-foreground m-0">
+                      3. Critical Rules for 3D Caching, Multi-Tenant Isolation &amp; Security
+                    </h4>
+                    <div className="grid gap-4 md:grid-cols-2 text-xs">
+                      <div className="p-4 rounded-lg border border-amber-500/30 bg-amber-50/50 dark:bg-amber-950/20 space-y-2">
+                        <div className="font-semibold text-amber-800 dark:text-amber-300">
+                          Always Scope <code>&lt;DinouCacheSlot id&gt;</code> per Tenant &amp; Keep Private Data in PPR Holes
+                        </div>
+                        <p className="text-muted-foreground leading-relaxed">
+                          <code>&lt;DinouCacheSlot&gt;</code> keys storage globally by its <code>id</code> (<code>slots/&lt;id&gt;/slot.json</code>). Always include the tenant identifier in <code>id</code> (e.g. <code>id=&#123;`products-$&#123;params.shop&#125;`&#125;</code>) so tenants never overwrite each other&apos;s cached catalog. Never store per-user private data (carts, cookies, auth panels) inside a cached <code>&lt;DinouCacheSlot&gt;</code>—render private data inside a dynamic <code>&lt;Suspense&gt;</code> PPR hole instead.
+                        </p>
+                      </div>
+
+                      <div className="p-4 rounded-lg border bg-background/80 space-y-2">
+                        <div className="font-semibold text-foreground">
+                          Automatic 3D Storage Isolation &amp; Built-In Security Guardrails
+                        </div>
+                        <ul className="list-disc pl-4 space-y-1 text-muted-foreground leading-relaxed">
+                          <li><strong>Pure Storage:</strong> <code>.dinou/dist2</code> artifacts (<code>layout.rsc</code>, <code>page.rsc</code>, <code>shell.html</code>) are keyed by the rewritten internal path and never store rewrite scripts on disk.</li>
+                          <li><strong>Same-App Only (Anti-SSRF):</strong> Rejects external URLs (<code>https://</code>, <code>//</code>), backslashes, <code>..</code> traversal, control chars, reserved internal prefixes (<code>/____rsc_*</code>, <code>/____server_function____</code>, <code>/.dinou</code>, <code>/__dinou_*</code>), and loops exceeding <strong>4 rewrites</strong>.</li>
+                          <li><strong>Anti-Forging &amp; Privacy:</strong> Forged <code>X-Dinou-Target-Path</code> layout probes fail with <code>403 Forbidden</code>; set <code>security.exposeRewrittenPathHeader: false</code> to hide internal folder names from browsers.</li>
+                        </ul>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1487,7 +1807,7 @@ export default defineConfig({
                           <strong>Context Normalization:</strong> Dinou creates <code>RequestContextStore</code> and normalizes <code>context.req.path</code>.
                         </li>
                         <li>
-                          <strong>onRequest Hooks:</strong> Plugins execute sequentially. Returning a <code>Response</code> or calling <code>context.res.redirect()</code> short-circuits immediately.
+                          <strong>onRequest Hooks:</strong> Plugins execute sequentially. Returning a <code>Response</code> or calling <code>context.res.redirect()</code> short-circuits immediately; calling <code>context.rewrite()</code> updates <code>context.req.path</code> for downstream plugins (or stops them if explicitly returned).
                         </li>
                         <li>
                           <strong>Cached SSG/ISR/PPR or Dynamic RSC/SSR:</strong> Dinou serves cached artifacts from <code>.dinou/dist2</code> / storage or streams fresh React 19 RSC &amp; SSR HTML.

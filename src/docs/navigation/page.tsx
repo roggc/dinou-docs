@@ -285,7 +285,7 @@ export default function LoginButton() {
                         router.refresh(options?)
                       </td>
                       <td className="p-3.5 text-muted-foreground">
-                        <strong>Soft Reload:</strong> Evicts <code>pageCache</code> for the current route and re-fetches server components without losing client React state or scroll position. Pass <code>&#123; layout: true &#125;</code> to also purge <code>layoutCache</code> and re-render the active layout shell.
+                        <strong>Soft Reload:</strong> Evicts <code>pageCache</code> for the current route and re-fetches server components without losing client React state or scroll position. Pass <code>&#123; layout: true &#125;</code> to also purge <code>layoutCache</code> and re-render the active layout shell. On rewritten routes (e.g. cookie A/B experiments via <Link href="/docs/plugins#url-rewrites" className="text-blue-500 hover:underline font-medium"><code>context.rewrite()</code></Link>), if the refreshed route resolves to a different layout, Dinou automatically swaps the layout atomically while keeping the browser URL unchanged.
                       </td>
                     </tr>
                     <tr>
@@ -323,7 +323,7 @@ export default function LoginButton() {
                     </div>
                   </CardHeader>
                   <CardContent className="p-4 pt-1 text-xs text-muted-foreground leading-relaxed">
-                    Returns the normalized current pathname (e.g. <code>&quot;/docs/navigation&quot;</code>) stripped of query strings, hashes, and trailing slashes. Ideal for highlighting active navigation links.
+                    Returns the normalized current public pathname (e.g. <code>&quot;/docs/navigation&quot;</code>) stripped of query strings, hashes, and trailing slashes—even on routes rewritten via <code>context.rewrite()</code>, with zero React <code>#418</code> hydration mismatches on static/PPR shells. Ideal for highlighting active navigation links.
                   </CardContent>
                 </Card>
 

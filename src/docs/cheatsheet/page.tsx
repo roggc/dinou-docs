@@ -44,7 +44,7 @@ const tocItems = [
 
   { id: "decision-matrix", title: "7. Decision Matrix: When to Use What", level: 2 },
   { id: "matrix-cache", title: "Cache Invalidation Matrix", level: 3 },
-  { id: "matrix-redirects", title: "Redirection Strategy Matrix", level: 3 },
+  { id: "matrix-redirects", title: "Redirection & Rewriting Matrix", level: 3 },
   { id: "matrix-params", title: "Route Parameter Access Matrix", level: 3 },
 ];
 
@@ -1036,7 +1036,7 @@ export default function Page() {
                           () =&gt; RequestContextStore
                         </td>
                         <td className="py-2.5 px-3.5 text-muted-foreground">
-                          Synchronous AsyncLocalStorage access (never <code>null</code>): <code>req</code> (<code>cookies</code>, <code>headers</code>, <code>path</code>, <code>rawPath</code>, <code>isRscRequest</code>), <code>res</code>, unified <code>env</code> (<code>DinouEnv</code> + KV/D1/R2), <code>ctx</code>, and per-request <code>cspNonce</code>.
+                          Synchronous AsyncLocalStorage access (never <code>null</code>): <code>req</code> (<code>cookies</code>, <code>headers</code>, <code>path</code>, <code>publicPath</code>, <code>rewritten</code>, <code>rawPath</code>, <code>isRscRequest</code>, <code>isInternalEndpoint</code>), <code>res</code>, unified <code>env</code> (<code>DinouEnv</code> + KV/D1/R2), <code>ctx</code>, per-request <code>cspNonce</code>, and <code>rewrite()</code> (inside <code>onRequest</code>).
                         </td>
                         <td className="py-2.5 px-3.5 text-right whitespace-nowrap space-x-2">
                           <Link href="/docs/request-context" className="text-primary hover:underline inline-flex items-center gap-1 font-medium">
@@ -1107,10 +1107,27 @@ export default function Page() {
                           {`{ name?, setupFiles?, onRequest?, configureServer? }`}
                         </td>
                         <td className="py-2.5 px-3.5 text-muted-foreground">
-                          Universal request middleware (<code>onRequest</code> runs ahead of static/ISR/PPR caches and translates SPA redirects) + Node HTTP hooks (<code>configureServer</code>).
+                          Universal request middleware (<code>onRequest</code> runs ahead of static/ISR/PPR caches, translates SPA redirects, and supports transparent internal URL rewrites via <code>context.rewrite()</code>) + Node HTTP hooks (<code>configureServer</code>).
                         </td>
                         <td className="py-2.5 px-3.5 text-right">
                           <Link href="/docs/api-reference#dinouplugin" className="text-primary hover:underline inline-flex items-center gap-1 font-medium">
+                            Docs <ExternalLink className="h-3 w-3" />
+                          </Link>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="py-2.5 px-3.5 font-mono font-semibold text-primary">
+                          getEffectiveHost(req, ctx?, opts?)
+                        </td>
+                        <td className="py-2.5 px-3.5 font-mono text-muted-foreground">dinou/config, dinou/server</td>
+                        <td className="py-2.5 px-3.5 font-mono text-muted-foreground">
+                          (req, ctx?, &#123; includePort?, config? &#125;) =&gt; string
+                        </td>
+                        <td className="py-2.5 px-3.5 text-muted-foreground">
+                          Returns normalized lowercase hostname for multi-tenant <code>context.rewrite()</code> routing; honors <code>X-Forwarded-Host</code> only when <code>security.trustProxy: true</code> / <code>DINOU_TRUST_PROXY=true</code>.
+                        </td>
+                        <td className="py-2.5 px-3.5 text-right">
+                          <Link href="/docs/api-reference#geteffectivehost" className="text-primary hover:underline inline-flex items-center gap-1 font-medium">
                             Docs <ExternalLink className="h-3 w-3" />
                           </Link>
                         </td>
@@ -1534,9 +1551,9 @@ export default function Page() {
                 </div>
               </section>
 
-              {/* Matrix 2: Redirection Strategies */}
+              {/* Matrix 2: Redirection & Rewriting Strategies */}
               <section id="matrix-redirects" className="scroll-mt-20 mt-8">
-                <h3>Redirection: Which redirection strategy should you use?</h3>
+                <h3>Redirection &amp; Rewriting: Which strategy should you use?</h3>
                 <div className="not-prose overflow-x-auto rounded-lg border border-border mt-3">
                   <table className="w-full text-xs text-left">
                     <thead className="bg-muted/70 text-muted-foreground font-semibold uppercase tracking-wider border-b border-border">
@@ -1548,6 +1565,16 @@ export default function Page() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border bg-card">
+                      <tr className="bg-purple-500/5">
+                        <td className="py-2.5 px-3.5 font-mono font-semibold text-purple-600 dark:text-purple-400">
+                          context.rewrite(target, opts?) in onRequest
+                        </td>
+                        <td className="py-2.5 px-3.5 font-medium">Server Plugin (dinou.config.ts)</td>
+                        <td className="py-2.5 px-3.5">Internal route swap across SSR, 3D Cache, PPR &amp; SPA — <strong>browser URL stays unchanged</strong></td>
+                        <td className="py-2.5 px-3.5 text-muted-foreground">
+                          <strong>Multi-tenant domains, A/B experiments, prefix-less i18n &amp; vanity URLs:</strong> Omit <code>return</code> to chain downstream plugins (RBAC/CSP) or <code>return context.rewrite(...)</code> to short-circuit.
+                        </td>
+                      </tr>
                       <tr>
                         <td className="py-2.5 px-3.5 font-mono font-semibold text-emerald-600 dark:text-emerald-400">
                           Response.redirect() in onRequest
