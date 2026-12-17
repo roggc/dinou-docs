@@ -31,6 +31,7 @@ import {
   GetContextSection,
   DefineConfigSection,
   DinouPluginSection,
+  GetEffectiveHostSection,
 } from "./server-context-config";
 import {
   DinouCacheSlotSection,
@@ -95,8 +96,9 @@ const tocItems = [
   { id: "defineconfig-schema", title: "Configuration Schema", level: 4 },
   { id: "defineconfig-examples", title: "Production Configuration", level: 4 },
   { id: "dinouplugin", title: "DinouPlugin", level: 3 },
-  { id: "dinouplugin-lifecycle", title: "Lifecycle & Early Exit", level: 4 },
+  { id: "dinouplugin-lifecycle", title: "Lifecycle, Early Exit & Rewrites", level: 4 },
   { id: "dinouplugin-examples", title: "Production Plugins", level: 4 },
+  { id: "geteffectivehost", title: "getEffectiveHost()", level: 3 },
   { id: "server-cache-revalidation", title: "5. Server Cache & Revalidation (dinou/server)", level: 2 },
   { id: "revalidatepage", title: "revalidatePage()", level: 3 },
   { id: "revalidatelayout", title: "revalidateLayout()", level: 3 },
@@ -246,6 +248,7 @@ export default function Page() {
               <GetContextSection />
               <DefineConfigSection />
               <DinouPluginSection />
+              <GetEffectiveHostSection />
             </section>
 
             {/* ================================================================= */}

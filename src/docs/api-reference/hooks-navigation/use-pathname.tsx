@@ -70,7 +70,7 @@ export function UsePathnameSection() {
               </tr>
               <tr>
                 <td className="py-2 px-3 font-semibold text-foreground">Data Origin</td>
-                <td className="py-2 px-3">HTTP request store via <code>AsyncLocalStorage</code> (<code>ctx.req.path</code>).</td>
+                <td className="py-2 px-3">HTTP request store via <code>AsyncLocalStorage</code> (returns the public browser pathname <code>ctx.req.publicPath</code> on rewritten routes).</td>
               </tr>
               <tr>
                 <td className="py-2 px-3 font-semibold text-foreground">Primary Purpose</td>
@@ -123,6 +123,9 @@ export default async function ServerHeader() {
           </p>
           <p>
             Unlike URL query parameters (which are unknown when pre-generating static pages at build time), a page&apos;s route pathname is deterministic. When Dinou pre-renders static HTML for <code>/blog/post-1</code>, <code>usePathname()</code> inside <code>page.tsx</code> resolves to <code>&quot;/blog/post-1&quot;</code> during the build and hydrates with the exact same value in the browser.
+          </p>
+          <p>
+            <strong>Rewritten Routes (<code>context.rewrite()</code>):</strong> On routes rewritten by a plugin, <code>usePathname()</code> always returns the <strong>public browser-facing pathname</strong> (<code>req.publicPath</code> / <code>window.location.pathname</code>) with zero React <code>#418</code> hydration mismatches—even on pre-rendered static or PPR shells.
           </p>
           <p>
             <strong>Shared Layout Caveat:</strong> Under Dinou&apos;s 3D Segmented Rendering, a cached <code>layout.tsx</code> is compiled once per layout segment (<code>layout.rsc</code>) and reused across child routes. Therefore, a <strong>Server Component</strong> inside a shared cached <code>layout.tsx</code> reads the layout segment&apos;s own path (e.g. <code>&quot;/docs&quot;</code>), whereas a <strong>Client Component</strong> inside <code>layout.tsx</code> always reads the live active child pathname reactively on every navigation.

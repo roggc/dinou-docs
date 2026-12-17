@@ -51,7 +51,7 @@ export function DinouCacheSlotSection() {
                 <td className="p-3 font-mono text-[11px] text-foreground align-top">string</td>
                 <td className="p-3 font-mono text-[11px] text-muted-foreground align-top">Optional</td>
                 <td className="p-3 align-top leading-relaxed">
-                  Unique identifier for targeted client-side slot refreshing via <code>refreshSlot(id)</code> or <code>router.refreshSlot(id)</code>, server-side <code>revalidateTag(id)</code>, and the primary storage key (<code>slots/&lt;id&gt;/slot.json</code> + <code>slot.metadata.json</code>). When caching personalized data, parameterize the ID (e.g. <code>id=&#123;`cart-${"{userId}"}`&#125;</code>). If omitted, Dinou falls back to <code>tag</code> or <code>tags[0]</code>.
+                  Unique identifier for targeted client-side slot refreshing via <code>refreshSlot(id)</code> or <code>router.refreshSlot(id)</code>, server-side <code>revalidateTag(id)</code>, and the primary storage key (<code>slots/&lt;id&gt;/slot.json</code> + <code>slot.metadata.json</code>). Because storage is global by <code>id</code>, always include the dynamic or tenant parameter in multi-tenant/dynamic routes (e.g. <code>id=&#123;`products-${"{params.shop}"}`&#125;</code>)—and keep private per-user/cookie data inside dynamic <code>&lt;Suspense&gt;</code> PPR holes rather than cached slots. If omitted, Dinou falls back to <code>tag</code> or <code>tags[0]</code>.
                 </td>
               </tr>
               <tr>

@@ -178,7 +178,12 @@ export default function RequestContextPage() {
                       <TableRow>
                         <td className="p-3 font-mono font-semibold text-foreground">req.path</td>
                         <td className="p-3 font-mono text-muted-foreground">string</td>
-                        <td className="p-3 text-muted-foreground">Normalized logical route pathname (e.g. <code>&quot;/dashboard&quot;</code> even during internal <code>/____rsc_page____/dashboard</code> SPA fetches).</td>
+                        <td className="p-3 text-muted-foreground">Effective normalized logical route pathname (e.g. <code>&quot;/dashboard&quot;</code> even during internal <code>/____rsc_page____/dashboard</code> SPA fetches; updated immediately to the internal target after <Link href="/docs/plugins#url-rewrites" className="text-blue-500 hover:underline font-medium"><code>context.rewrite()</code></Link>).</td>
+                      </TableRow>
+                      <TableRow>
+                        <td className="p-3 font-mono font-semibold text-foreground">req.publicPath</td>
+                        <td className="p-3 font-mono text-muted-foreground">string</td>
+                        <td className="p-3 text-muted-foreground">Original browser-facing logical route pathname before any internal rewrite (matches <code>window.location.pathname</code>; equal to <code>req.path</code> on non-rewritten requests).</td>
                       </TableRow>
                       <TableRow>
                         <td className="p-3 font-mono font-semibold text-foreground">req.rawPath</td>
@@ -186,9 +191,19 @@ export default function RequestContextPage() {
                         <td className="p-3 text-muted-foreground">Raw wire HTTP pathname before RSC prefix normalization (e.g. <code>&quot;/____rsc_page____/dashboard&quot;</code>).</td>
                       </TableRow>
                       <TableRow>
+                        <td className="p-3 font-mono font-semibold text-foreground">req.rewritten</td>
+                        <td className="p-3 font-mono text-muted-foreground">boolean</td>
+                        <td className="p-3 text-muted-foreground"><code>true</code> when one or more <code>plugin.onRequest</code> hooks applied <code>context.rewrite()</code> to this request, <code>false</code> otherwise.</td>
+                      </TableRow>
+                      <TableRow>
                         <td className="p-3 font-mono font-semibold text-foreground">req.isRscRequest</td>
                         <td className="p-3 font-mono text-muted-foreground">boolean | undefined</td>
                         <td className="p-3 text-muted-foreground"><code>true</code> when serving an internal React Server Components wire fetch (<code>/____rsc_*</code>).</td>
+                      </TableRow>
+                      <TableRow>
+                        <td className="p-3 font-mono font-semibold text-foreground">req.isInternalEndpoint</td>
+                        <td className="p-3 font-mono text-muted-foreground">boolean | undefined</td>
+                        <td className="p-3 text-muted-foreground"><code>true</code> on internal Dinou framework endpoints (<code>/____rsc_*</code>, <code>/____server_function____</code>, <code>/____rsc_slot____/*</code>).</td>
                       </TableRow>
                       <TableRow>
                         <td className="p-3 font-mono font-semibold text-foreground">req.method</td>
@@ -214,6 +229,11 @@ export default function RequestContextPage() {
                         <td className="p-3 font-mono font-semibold text-foreground">cspNonce</td>
                         <td className="p-3 font-mono text-muted-foreground">string | undefined</td>
                         <td className="p-3 text-muted-foreground">Per-request cryptographic CSP nonce (auto-extracted from <code>Content-Security-Policy</code>, explicit <code>context.cspNonce</code>, or <code>x-nonce</code>). Automatically stamped on all HTML <code>&lt;script&gt;</code> tags at delivery time—even on cached SSG/ISR/PPR shells. See <Link href="/docs/plugins#csp-nonce" className="text-blue-500 hover:underline font-medium">Strict CSP &amp; Nonce</Link>.</td>
+                      </TableRow>
+                      <TableRow>
+                        <td className="p-3 font-mono font-semibold text-foreground">rewrite(target, options?)</td>
+                        <td className="p-3 font-mono text-muted-foreground">(target: string, options?: RewriteOptions) =&gt; DinouRewriteResult</td>
+                        <td className="p-3 text-muted-foreground">Internally rewrites the request to another Dinou route without changing the browser URL. <strong>Valid only inside <code>plugin.onRequest</code></strong> (typed non-optional via <code>OnRequestContext</code>); calling it inside Server Components, <code>getProps()</code>, or Server Functions throws an error. See <Link href="/docs/plugins#url-rewrites" className="text-blue-500 hover:underline font-medium">Internal URL Rewrites</Link>.</td>
                       </TableRow>
                       <TableRow>
                         <td className="p-3 font-mono font-semibold text-foreground">[customKey]</td>
@@ -300,7 +320,7 @@ export async function getProps() {
                   <Sparkles className="h-4 w-4 text-blue-500" />
                   <AlertTitle>Tip: Prefer Universal Hooks for Path &amp; Query Strings</AlertTitle>
                   <AlertDescription className="text-xs text-muted-foreground leading-relaxed mt-1">
-                    When you only need the current pathname or URL query parameters inside UI components, prefer <Link href="/docs/navigation#url-hooks" className="text-blue-500 hover:underline font-medium"><code>usePathname()</code> and <code>useSearchParams()</code></Link> — they work identically in both Server Components and Client Components and automatically re-render on client-side SPA transitions. Use <code>getContext().req</code> when you need cookies, HTTP headers, HTTP method, or server-only metadata.
+                    When you only need the current public pathname or URL query parameters inside UI components, prefer <Link href="/docs/navigation#url-hooks" className="text-blue-500 hover:underline font-medium"><code>usePathname()</code> and <code>useSearchParams()</code></Link> — they work identically in both Server Components and Client Components and automatically re-render on client-side SPA transitions. Use <code>getContext().req</code> when you need cookies, HTTP headers, HTTP method, server-only metadata, or to distinguish the internal rewritten path (<code>req.path</code>) from the public browser URL (<code>req.publicPath</code>).
                   </AlertDescription>
                 </Alert>
               </div>

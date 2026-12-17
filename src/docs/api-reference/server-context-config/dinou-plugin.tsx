@@ -63,11 +63,11 @@ export function DinouPluginSection() {
             <tr>
               <td className="p-3 font-mono font-semibold text-primary align-top">onRequest</td>
               <td className="p-3 font-mono text-[11px] text-foreground align-top">
-                (request: Request, context: RequestContextStore) =&gt; Promise&lt;Response | void&gt; | Response | void
+                (request: Request, context: OnRequestContext) =&gt; Promise&lt;Response | DinouRewriteResult | void&gt; | Response | DinouRewriteResult | void
               </td>
               <td className="p-3 font-mono text-[11px] text-muted-foreground align-top">Optional</td>
               <td className="p-3 align-top leading-relaxed">
-                Universal Web Standards middleware hook executed sequentially on every incoming HTTP request (including dynamic SSR, cached SSG/ISR/PPR routes, Server Functions, and <code>/____rsc_*</code> SPA fetches; automatically skipped during build-time SSG). Returning a Web <code>Response</code> aborts immediately (&lt;1ms); returning <code>void</code> continues execution and preserves custom properties and <code>context.res</code> mutations for downstream Server Components and Server Functions.
+                Universal Web Standards middleware hook executed sequentially on every incoming HTTP request (including dynamic SSR, cached SSG/ISR/PPR routes, Server Functions, and <code>/____rsc_*</code> SPA fetches; automatically skipped during build-time SSG). Returning a Web <code>Response</code> aborts immediately (&lt;1ms); calling <code>context.rewrite(target, options?)</code> internally rewrites to another Dinou route without changing the browser URL (continue to downstream plugins when called without <code>return</code>, or stop immediately via <code>return context.rewrite(...)</code>); returning <code>void</code> continues execution and preserves custom properties and <code>context.res</code> mutations for downstream Server Components and Server Functions.
               </td>
             </tr>
           </tbody>
@@ -79,14 +79,14 @@ export function DinouPluginSection() {
         <div className="flex items-center gap-2">
           <h4 className="text-base font-semibold text-foreground m-0 flex items-center gap-2">
             <ArrowRightLeft className="h-4 w-4 text-emerald-500" />
-            <span>Execution Lifecycle &amp; Response Contract</span>
+            <span>Execution Lifecycle, Early Exit &amp; Internal Rewrites</span>
           </h4>
         </div>
         <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
-          Understanding early exit, RSC SPA redirect translation, route normalization, and pipeline pass-through in <code>onRequest</code>.
+          Understanding early exit, internal URL rewrites (<code>context.rewrite()</code>), RSC SPA redirect translation, route normalization, and pipeline pass-through in <code>onRequest</code>.
         </p>
 
-        <div className="grid md:grid-cols-2 gap-4 my-4 not-prose text-xs">
+        <div className="grid md:grid-cols-3 gap-4 my-4 not-prose text-xs">
           <div className="p-4 rounded-lg bg-card border border-border space-y-2">
             <div className="font-semibold text-foreground flex items-center gap-1.5">
               <CheckCircle2 className="h-4 w-4 text-emerald-500" />
@@ -102,6 +102,19 @@ export function DinouPluginSection() {
 
           <div className="p-4 rounded-lg bg-card border border-border space-y-2">
             <div className="font-semibold text-foreground flex items-center gap-1.5">
+              <ArrowRightLeft className="h-4 w-4 text-purple-500" />
+              <span>Internal Rewrites (<code>context.rewrite</code>)</span>
+            </div>
+            <p className="text-muted-foreground leading-relaxed">
+              <code>context.rewrite(target, options?)</code> transparently renders another internal route in <code>src/</code> without changing the browser URL—covering SSR, SSG/ISR/PPR, segmented SPA navigation (<code>&lt;Link&gt;</code>, <code>router.refresh()</code>), <code>&lt;DinouCacheSlot&gt;</code>, and Server Functions with automatic <code>Vary: Host</code>.
+            </p>
+            <p className="text-muted-foreground leading-relaxed">
+              Call <code>context.rewrite(...)</code> <strong>without <code>return</code></strong> so downstream plugins (RBAC, CSP nonce, logging) run against the rewritten <code>context.req.path</code>; use <code>return context.rewrite(...)</code> to stop subsequent plugins immediately. Options: <code>query</code> (<code>&quot;merge&quot;</code> | <code>&quot;replace&quot;</code> | <code>&quot;preserve&quot;</code>), <code>status</code>, <code>varyOnHost</code> (default <code>true</code>), and <code>clientCache</code> (<code>&quot;dynamic&quot;</code> | <code>&quot;preserve&quot;</code>).
+            </p>
+          </div>
+
+          <div className="p-4 rounded-lg bg-card border border-border space-y-2">
+            <div className="font-semibold text-foreground flex items-center gap-1.5">
               <Layers className="h-4 w-4 text-blue-500" />
               <span>Pass-Through, Route Normalization &amp; Build-Time SSG</span>
             </div>
@@ -109,7 +122,7 @@ export function DinouPluginSection() {
               If <code>onRequest</code> returns <code>void</code> (<code>undefined</code>), execution proceeds to route resolution, cached SSG/ISR/PPR delivery, or React rendering. Any custom properties attached to <code>context</code> (e.g. <code>context.user = session</code>) are preserved in <code>AsyncLocalStorage</code> and accessible synchronously via <code>getContext()</code>.
             </p>
             <p className="text-muted-foreground leading-relaxed">
-              Prefer checking <code>context.req.path</code> instead of raw <code>new URL(request.url).pathname</code> when guarding pages: Dinou normalizes <code>context.req.path</code> to the logical route pathname (e.g. <code>&quot;/admin&quot;</code>) even on internal <code>/____rsc_page____/admin</code> SPA fetches (exposing the raw wire path in <code>context.req.rawPath</code> and <code>context.req.isRscRequest</code>). <code>onRequest</code> is automatically skipped during build-time SSG.
+              Prefer checking <code>context.req.path</code> instead of raw <code>new URL(request.url).pathname</code> when guarding or rewriting pages: Dinou normalizes <code>context.req.path</code> to the logical route pathname (e.g. <code>&quot;/admin&quot;</code>) even on internal <code>/____rsc_page____/admin</code> SPA fetches (preserving <code>req.publicPath</code>, <code>req.rawPath</code>, <code>req.rewritten</code>, <code>req.isRscRequest</code>, and <code>req.isInternalEndpoint</code>). <code>onRequest</code> is automatically skipped during build-time SSG.
             </p>
           </div>
         </div>
@@ -211,6 +224,38 @@ export const telemetryPlugin: DinouPlugin = {
 
     // Attach request start timestamp for downstream telemetry
     context.startTime = start;
+  },
+};`,
+              },
+              {
+                id: "rewrite-routing",
+                label: "tenant-rewrite.ts (Internal Rewrite)",
+                language: "typescript",
+                code: `// src/plugins/tenant-rewrite.ts
+import { getEffectiveHost, type DinouPlugin } from "dinou/config";
+
+export const tenantRewritePlugin: DinouPlugin = {
+  name: "tenant-rewrite",
+  onRequest(request, context) {
+    const host = getEffectiveHost(request, context);
+    const p = context.req.path;
+
+    // Example 1: Cookie-based A/B experiment (short-circuit subsequent plugins with \`return\`)
+    if (p === "/shop") {
+      const bucket = context.req.cookies.exp_shop === "beta" ? "beta" : "alpha";
+      return context.rewrite(\`/internal/shop/\${bucket}\`);
+    }
+
+    // Example 2: Multi-tenant subdomain routing (omit \`return\` so RBAC/CSP plugins still run!)
+    if (host.endsWith(".localhost")) {
+      const slug = host.slice(0, -".localhost".length);
+      context.tenant = { slug, host };
+      if (p === "/") {
+        context.rewrite(\`/storefront/\${slug}\`);
+      } else if (!p.startsWith("/storefront/") && !p.startsWith("/api/")) {
+        context.rewrite(\`/storefront/\${slug}\${p}\`);
+      }
+    }
   },
 };`,
               },

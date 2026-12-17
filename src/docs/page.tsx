@@ -184,6 +184,7 @@ npm run dev`}
                   <ul className="text-xs text-muted-foreground space-y-1.5 list-disc pl-5 leading-relaxed">
                     <li>Clean file structure inside <code>src/</code> where only folders containing <code>page.tsx</code> become URL routes—so active helper folders like <code>src/components/</code> stay clean without prefixes.</li>
                     <li>First-class support for nested layouts (<code>layout.tsx</code> and <code>reset_layout</code>), dynamic segments (<code>[slug]</code>, optional <code>[[slug]]</code>, catch-all <code>[...slug]</code>, optional catch-all <code>[[...slug]]</code>), route groups (<code>(group)</code>), and parallel routes (<code>@slot</code>).</li>
+                    <li>Native internal URL rewrites (<code>context.rewrite()</code> &amp; proxy-safe <code>getEffectiveHost()</code> in <code>plugin.onRequest</code>) for multi-tenant SaaS subdomains/custom domains, cookie/header A/B experiments, and prefix-less i18n—fully integrated across SSR, 3D Caching, PPR, and segmented SPA navigation.</li>
                     <li>Parked folders prefixed with <code>_</code> (e.g. <code>_draft</code>, <code>_legacy</code>) completely escape routing, bundlers, manifests, VFS, and Server Functions—letting you archive WIP or legacy routes safely inside <code>src/</code>.</li>
                   </ul>
                 </div>

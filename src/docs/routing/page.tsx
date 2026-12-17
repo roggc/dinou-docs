@@ -697,7 +697,7 @@ export default function DashboardLayout({
                         <td className="p-3.5 font-mono font-bold text-blue-600 dark:text-blue-400">reset_layout</td>
                         <td className="p-3.5 font-mono text-xs">layout.tsx</td>
                         <td className="p-3.5 text-muted-foreground leading-relaxed">
-                          Resets the layout tree. This layout becomes the new root layout, completely ignoring all parent layouts (including <code>src/layout.tsx</code>). Perfect for marketing landing pages or auth portals.
+                          Resets the layout tree. This layout becomes the new root layout, completely ignoring all parent layouts (including <code>src/layout.tsx</code>). Perfect for marketing landing pages, auth portals, or white-label multi-tenant storefronts paired with <Link href="/docs/plugins#url-rewrites" className="text-blue-500 hover:underline font-medium"><code>context.rewrite()</code></Link> (e.g. <code>src/storefront/[shop]/reset_layout</code>).
                         </td>
                       </tr>
                       <tr>
@@ -710,7 +710,7 @@ export default function DashboardLayout({
                           </div>
                         </td>
                         <td className="p-3.5 text-muted-foreground leading-relaxed">
-                          Bypasses all layouts entirely across the route. The page, custom 404, and error boundary render raw without any parent layout wrappers (ideal for embeddable widgets, checkout modals, or pure HTML canvas views).
+                          Bypasses all layouts entirely across the route. The page, custom 404, and error boundary render raw without any parent layout wrappers (ideal for embeddable widgets, checkout modals, or pure HTML canvas views—also fully supported as a <code>context.rewrite()</code> target across SSR and soft SPA navigation).
                         </td>
                       </tr>
                       <tr>

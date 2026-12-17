@@ -642,6 +642,9 @@ export async function updateCategory(
   await revalidatePath("../featured"); // -> /catalog/electronics/featured (layout + page)
 }`}
                 </CodeBlock>
+                <p className="text-xs text-muted-foreground mt-3 leading-relaxed">
+                  <strong>Rewritten Routes (<code>context.rewrite()</code>):</strong> When a Server Function is invoked from a route rewritten in <code>plugin.onRequest</code> (e.g. browser URL <code>/</code> rewritten to <code>/storefront/acme</code>), relative <code>revalidatePath(&quot;./&quot;)</code>, <code>revalidatePage(&quot;./&quot;)</code>, and <code>revalidateLayout(&quot;./&quot;)</code> automatically resolve against the <strong>internal rewritten path</strong> on the server and evict the matching <strong>public browser URL</strong> from the client router cache (see <Link href="/docs/plugins#url-rewrites" className="text-primary hover:underline font-medium">Internal URL Rewrites</Link>).
+                </p>
               </section>
             </section>
 

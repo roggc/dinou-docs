@@ -55,12 +55,12 @@ export function GetContextSection() {
                 <div className="text-[11px]">Normalized incoming HTTP request headers (<code>IncomingHttpHeaders</code>).</div>
               </div>
               <div>
-                <strong className="text-foreground font-mono">req.path:</strong>
-                <div className="text-[11px]">Normalized logical route pathname (e.g. <code>&quot;/dashboard&quot;</code>, normalized even on internal <code>/____rsc_*</code> SPA wire fetches).</div>
+                <strong className="text-foreground font-mono">req.path / req.publicPath:</strong>
+                <div className="text-[11px]"><code>req.path</code> is the effective normalized logical route pathname (updated immediately after <code>context.rewrite()</code>, even on <code>/____rsc_*</code> SPA fetches); <code>req.publicPath</code> preserves the original browser-facing URL pathname.</div>
               </div>
               <div>
-                <strong className="text-foreground font-mono">req.rawPath / req.isRscRequest:</strong>
-                <div className="text-[11px]">Raw HTTP wire pathname (e.g. <code>&quot;/____rsc_page____/dashboard&quot;</code>) and boolean flag indicating whether the current request is an internal RSC SPA wire fetch.</div>
+                <strong className="text-foreground font-mono">req.rewritten / req.rawPath / req.isRscRequest / req.isInternalEndpoint:</strong>
+                <div className="text-[11px]"><code>rewritten</code> is <code>true</code> when a plugin rewrote the request; <code>rawPath</code> is the raw wire pathname; <code>isRscRequest</code> and <code>isInternalEndpoint</code> flag internal RSC and framework wire endpoints (<code>/____rsc_*</code>, <code>/____server_function____</code>).</div>
               </div>
               <div>
                 <strong className="text-foreground font-mono">req.method:</strong>
@@ -77,6 +77,10 @@ export function GetContextSection() {
               <div>
                 <strong className="text-foreground font-mono">ctx.cspNonce:</strong>
                 <div className="text-[11px]">Per-request CSP nonce (set explicitly, extracted from <code>Content-Security-Policy</code>, or forwarded via <code>x-nonce</code>), automatically stamped onto all HTML <code>&lt;script&gt;</code> tags at delivery time—including cached SSG/ISR/PPR shells.</div>
+              </div>
+              <div>
+                <strong className="text-foreground font-mono">ctx.rewrite(target, options?):</strong>
+                <div className="text-[11px]">Internally rewrites the request to another Dinou route without changing the browser URL (<strong>valid only inside <code>plugin.onRequest</code></strong>, typed non-optional via <code>OnRequestContext</code>; throws if called from RSC, <code>getProps()</code>, or Server Functions).</div>
               </div>
             </div>
           </div>
